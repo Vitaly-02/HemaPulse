@@ -74,7 +74,7 @@ func TestRingQueueAndScoreboard(t *testing.T) {
 	if err != nil || active.Number != first || active.State.Version != 1 {
 		t.Fatal(active, err)
 	}
-	if _, err = c.Update(id, c.key, Command{1, "red+"}); err != nil {
+	if _, err = c.Update(id, c.key, Command{Version: 1, Action: "red+"}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -82,7 +82,7 @@ func TestRingQueueAndScoreboard(t *testing.T) {
 	default:
 		t.Fatal("missing score update")
 	}
-	if _, err = c.Update(id, c.key, Command{2, "finish"}); err != nil {
+	if _, err = c.Update(id, c.key, Command{Version: 2, Action: "finish"}); err != nil {
 		t.Fatal(err)
 	}
 	c.Store, err = Open(c.dir)
@@ -287,7 +287,7 @@ func TestQueueAllRingCounts(t *testing.T) {
 				t.Fatal("queue stuck", count, complete)
 			}
 			for _, fight := range opened {
-				if _, err := c.Update(fight, c.key, Command{1, "finish"}); err != nil {
+				if _, err := c.Update(fight, c.key, Command{Version: 1, Action: "finish"}); err != nil {
 					t.Fatal(err)
 				}
 				complete++

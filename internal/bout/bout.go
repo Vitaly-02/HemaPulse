@@ -27,6 +27,7 @@ type Counters struct {
 }
 
 type State struct {
+	InputAt      int64    `json:"inputMs,omitempty"`
 	Revisions    int      `json:"revisions,omitempty"`
 	RedCounters  Counters `json:"redCounters"`
 	BlueCounters Counters `json:"blueCounters"`
@@ -41,6 +42,7 @@ type State struct {
 }
 
 type Command struct {
+	InputAt int64  `json:"inputMs,omitempty"`
 	Version int    `json:"version"`
 	Action  string `json:"action"`
 }
@@ -126,6 +128,11 @@ func (s State) Apply(c Command, now time.Time) (State, error) {
 		} else {
 			return s, errors.New("Значение уже равно нулю.")
 		}
+	}
+	// Timing is optional telemetry only. The client cannot change the official clock.
+	next.InputAt = 0
+	if c.InputAt > 0 && c.InputAt <= now.UnixMilli()+250 && c.InputAt >= now.UnixMilli()-30000 {
+		next.InputAt = c.InputAt
 	}
 	next.Version++
 	return next, nil

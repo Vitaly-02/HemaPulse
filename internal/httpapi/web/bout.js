@@ -112,6 +112,7 @@ function controls() {
 
 function render(next) {
   if (state && next.version < state.version) return;
+  if (state && next.version === state.version && next.deadlineMs && state.deadlineMs === 0) return;
   connected = true;
   state = next;
   received = performance.now();
@@ -138,7 +139,7 @@ find("#board").addEventListener("click", async event => {
   if (action === "finish" && !confirm("Завершить бой со счётом " +
     state.redScore + " : " + state.blueScore + "? Результат будет зафиксирован.")) return;
   const assigned = stationNumber;
-  const body = JSON.stringify({ action, version: state.version, number: station ? assigned : undefined });
+  const body = JSON.stringify({ action, version: state.version, inputMs: live.inputTime(), number: station ? assigned : undefined });
   pending = true;
   delete alertBox.dataset.checkScore;
   message("");

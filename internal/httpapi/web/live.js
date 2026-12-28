@@ -14,6 +14,52 @@ const live = (() => {
   let sent;
   let arrived;
 
+  const samples = [];
+  let previous;
+  let lastFrame;
+  const stats = document.querySelector("#latency");
+
+  function inputTime() {
+    return offset === undefined ? undefined : Math.round(performance.now() + offset);
+  }
+
+  function measure(protocol, identity) {
+    // A reconnect snapshot or a heartbeat is not a new score command.
+    const prior = previous;
+    previous = { identity, version: protocol?.version };
+    if (!protocol || !prior || prior.identity !== identity) {
+      lastFrame = null;
+      stats.hidden = true;
+      return;
+    }
+    if (prior.version === protocol.version) return;
+    if (prior.version > protocol.version) {
+      previous = prior;
+      return;
+    }
+    lastFrame = protocol;
+    if (!protocol.inputMs || offset === undefined || document.hidden) {
+      stats.hidden = true;
+      return;
+    }
+    requestAnimationFrame(() => {
+      if (lastFrame !== protocol || document.hidden || !previous) return;
+      const duration = inputTime() - protocol.inputMs;
+      if (duration < 0 || duration > 30000) {
+        stats.hidden = true;
+        return;
+      }
+      samples.push(duration);
+      if (samples.length > 100) samples.shift();
+      const ordered = [...samples].sort((a, b) => a - b);
+      const p95 = ordered[Math.ceil(ordered.length * 0.95) - 1];
+      stats.textContent = "Пульт → кадр ≈ " + duration + " мс" +
+        (samples.length >= 5 ? " · p95 " + p95 + " мс" : "");
+      stats.title = "От принятия команды на пульте до начала кадра табло. Команд в выборке: " + samples.length;
+      stats.hidden = false;
+    });
+  }
+
   function report() {
     const transit = offset === undefined || !sent ? "" :
       " · доставка ≈ " + Math.max(0, Math.round(arrived + offset - sent)) + " мс";
@@ -72,12 +118,15 @@ const live = (() => {
       const protocol = station ? snapshot.state : snapshot;
       cursor = (station ? snapshot.number + ":" : "") + (protocol?.version || 0);
       show(snapshot);
+      measure(protocol, station ? snapshot.number : path);
       report();
       if (arrived - lastSample > 30000) synchronize();
     }
 
     function offline(text) {
       status = "Связь потеряна";
+      previous = null;
+      stats.hidden = true;
       sent = null;
       report();
       disconnected(text);
@@ -86,6 +135,7 @@ const live = (() => {
     async function fallback() {
       stop();
       cursor = "";
+      previous = null;
       if (closed) return;
       const controller = new AbortController();
       poll = controller;
@@ -128,6 +178,7 @@ const live = (() => {
 
     function connect() {
       stop();
+      previous = null;
       if (closed) return;
       if (!("EventSource" in window)) {
         fallback();
@@ -144,7 +195,13 @@ const live = (() => {
           offline("Сервер не отвечает. Проверяем данные…");
           fallback();
         }, 10500);
-        const frame = JSON.parse(event.data);
+        let frame;
+        try {
+          frame = JSON.parse(event.data);
+        } catch {
+          fallback();
+          return;
+        }
         accept(frame.snapshot, "В эфире", frame.sentMs);
       };
       source.onerror = () => {
@@ -155,6 +212,18 @@ const live = (() => {
       };
     }
 
+    window.addEventListener("offline", () => {
+      if (closed) return;
+      stop();
+      offline("Нет сети. Показаны последние подтверждённые данные.");
+      retry = setTimeout(connect, 1000);
+    });
+    window.addEventListener("online", () => {
+      if (closed) return;
+      cursor = "";
+      connect();
+      synchronize();
+    });
     window.addEventListener("pagehide", () => { closed = true; stop(); });
     window.addEventListener("pageshow", () => {
       if (closed) {
@@ -164,7 +233,10 @@ const live = (() => {
       }
     });
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && !closed) {
+      if (document.hidden) {
+        previous = null;
+        stats.hidden = true;
+      } else if (!closed) {
         synchronize();
         if (!stream || stream.readyState !== EventSource.OPEN) connect();
       }
@@ -172,5 +244,5 @@ const live = (() => {
     connect();
     synchronize();
   }
-  return { remaining, follow };
+  return { remaining, follow, inputTime };
 })();

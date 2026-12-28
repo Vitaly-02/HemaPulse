@@ -49,12 +49,12 @@ func (c tournament) finish(number int, action string) {
 	}
 	version := 1
 	if action != "" {
-		if _, err = c.Update(id, c.key, Command{version, action}); err != nil {
+		if _, err = c.Update(id, c.key, Command{Version: version, Action: action}); err != nil {
 			c.t.Fatal(err)
 		}
 		version++
 	}
-	if _, err = c.Update(id, c.key, Command{version, "finish"}); err != nil {
+	if _, err = c.Update(id, c.key, Command{Version: version, Action: "finish"}); err != nil {
 		c.t.Fatal(err)
 	}
 }
@@ -153,7 +153,7 @@ func TestCorrectedScoreStoredWithAudit(t *testing.T) {
 	if err != nil || !state.Finished || state.BlueScore != 3 || state.Version != first.Version+1 || state.Revisions != 1 {
 		t.Fatal(state, err)
 	}
-	if _, err := c.Update(first.ID, c.key, Command{1, "finish"}); !errors.Is(err, ErrConflict) {
+	if _, err := c.Update(first.ID, c.key, Command{Version: 1, Action: "finish"}); !errors.Is(err, ErrConflict) {
 		t.Fatal(err)
 	}
 	c.apply(1, correction(state.Version, 2, 1))

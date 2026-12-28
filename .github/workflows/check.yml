@@ -15,3 +15,4 @@ jobs:
       - run: go test -race ./...
       - run: go build ./cmd/api
       - run: for file in internal/httpapi/web/*.js; do node --check "$file" || exit 1; done
+      - run: node tests/live.cjs

@@ -96,13 +96,14 @@ func TestLiveScoreTimerAndReconnect(t *testing.T) {
 		t.Fatal(a, b)
 	}
 	for i, action := range []string{"start", "red+", "blue.yellow+", "pause", "finish"} {
-		saved, err := store.Update(id, key, bout.Command{Version: i + 1, Action: action})
+		inputMs := time.Now().UnixMilli() - 20
+		saved, err := store.Update(id, key, bout.Command{Version: i + 1, Action: action, InputAt: inputMs})
 		if err != nil {
 			t.Fatal(err)
 		}
 		first(&a)
 		second(&b)
-		if a.Version != saved.Version || b.Version != saved.Version || a.Deadline != saved.Deadline || b.Deadline != a.Deadline || a.RedScore != saved.RedScore || b.BlueCounters != saved.BlueCounters {
+		if a.InputAt != inputMs || b.InputAt != inputMs || a.Version != saved.Version || b.Version != saved.Version || a.Deadline != saved.Deadline || b.Deadline != a.Deadline || a.RedScore != saved.RedScore || b.BlueCounters != saved.BlueCounters {
 			t.Fatal(saved, a, b)
 		}
 	}
@@ -158,7 +159,7 @@ func TestLiveRingFromEmptyToNextPair(t *testing.T) {
 	if _, err = store.ReviewScore(id, key, 1, edit); err != nil {
 		t.Fatal(err)
 	}
-	if corrected := read(); corrected.State.BlueScore != 3 || corrected.State.RedScore != 0 {
+	if corrected := read(); corrected.State.BlueScore != 3 || corrected.State.RedScore != 0 || corrected.State.InputAt != 0 {
 		t.Fatal(corrected)
 	}
 	if _, _, err = store.Dispatch(id, key, 2, nil, 1); err != nil {

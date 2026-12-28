@@ -16,7 +16,7 @@ func TestClockAndResult(t *testing.T) {
 	}
 	act := func(action string, ms int) {
 		t.Helper()
-		s, err = s.Apply(Command{s.Version, action}, start.Add(time.Duration(ms)*time.Millisecond))
+		s, err = s.Apply(Command{Version: s.Version, Action: action}, start.Add(time.Duration(ms)*time.Millisecond))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -38,7 +38,7 @@ func TestClockAndResult(t *testing.T) {
 	if !s.Finished || s.RedScore != 1 || s.BlueScore != 0 {
 		t.Fatal(s)
 	}
-	if _, err = s.Apply(Command{s.Version, "red-"}, start); !errors.Is(err, ErrFinished) {
+	if _, err = s.Apply(Command{Version: s.Version, Action: "red-"}, start); !errors.Is(err, ErrFinished) {
 		t.Fatal(err)
 	}
 }
@@ -51,7 +51,7 @@ func TestNoInvalidChanges(t *testing.T) {
 	}
 	s, _ := New(Setup{Red: "А", Blue: "Б", Seconds: 120})
 	for _, action := range []string{"pause", "red-", "blue-", "reset", ""} {
-		if next, err := s.Apply(Command{1, action}, time.Now()); err == nil || next != s {
+		if next, err := s.Apply(Command{Version: 1, Action: action}, time.Now()); err == nil || next != s {
 			t.Fatal(action, next)
 		}
 	}
@@ -77,7 +77,7 @@ func TestConcurrentScoreAndRecovery(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			s, err := store.Update(id, key, Command{1, "red+"})
+			s, err := store.Update(id, key, Command{Version: 1, Action: "red+"})
 			if err != nil || s.RedScore != 1 || s.Version != 2 {
 				t.Errorf("%+v %v", s, err)
 			}
@@ -95,14 +95,14 @@ func TestConcurrentScoreAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reopened.Update(id, key, Command{1, "blue+"}); !errors.Is(err, ErrConflict) {
+	if _, err := reopened.Update(id, key, Command{Version: 1, Action: "blue+"}); !errors.Is(err, ErrConflict) {
 		t.Fatal(err)
 	}
-	s, err := reopened.Update(id, key, Command{1, "red+"})
+	s, err := reopened.Update(id, key, Command{Version: 1, Action: "red+"})
 	if err != nil || s.RedScore != 1 || s.Version != 2 {
 		t.Fatal(s, err)
 	}
-	if _, err := reopened.Update(id, key, Command{2, "finish"}); err != nil {
+	if _, err := reopened.Update(id, key, Command{Version: 2, Action: "finish"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -120,7 +120,7 @@ func TestFailedWriteDoesNotPublish(t *testing.T) {
 	if err := os.RemoveAll(store.dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Update(id, key, Command{1, "red+"}); err == nil {
+	if _, err := store.Update(id, key, Command{Version: 1, Action: "red+"}); err == nil {
 		t.Fatal("expected write error")
 	}
 	after, _, _ := store.Read(id)
@@ -154,7 +154,7 @@ func TestAdjustClock(t *testing.T) {
 		{10000, "start", 5000, 115000},
 		{16000, "time+", 5000, 0},
 	} {
-		next, err := s.Apply(Command{s.Version, step.action}, now.Add(time.Duration(step.ms)*time.Millisecond))
+		next, err := s.Apply(Command{Version: s.Version, Action: step.action}, now.Add(time.Duration(step.ms)*time.Millisecond))
 		if err != nil || next.Remaining != step.remaining || next.Deadline != step.deadline || next.Finished {
 			t.Fatalf("%+v => %+v %v", step, next, err)
 		}
@@ -169,7 +169,7 @@ func TestIndependentCounters(t *testing.T) {
 			name := side + "." + field
 			s := initial
 			for _, sign := range []string{"+", "+", "-", "-"} {
-				next, err := s.Apply(Command{s.Version, name + sign}, time.Now())
+				next, err := s.Apply(Command{Version: s.Version, Action: name + sign}, time.Now())
 				if err != nil {
 					t.Fatal(name, err)
 				}
@@ -185,7 +185,7 @@ func TestIndependentCounters(t *testing.T) {
 				}
 				s = next
 			}
-			if next, err := s.Apply(Command{s.Version, name + "-"}, time.Now()); err == nil || next != s {
+			if next, err := s.Apply(Command{Version: s.Version, Action: name + "-"}, time.Now()); err == nil || next != s {
 				t.Fatal(name, next)
 			}
 		}
@@ -203,7 +203,7 @@ func TestCountersSavedWithResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"time-", "red.yellow+", "red.yellow+", "red.red+", "blue.protests+", "finish"} {
-		state, err = store.Update(id, key, Command{state.Version, action})
+		state, err = store.Update(id, key, Command{Version: state.Version, Action: action})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,8 +217,50 @@ func TestCountersSavedWithResult(t *testing.T) {
 		t.Fatal(saved, err)
 	}
 	for _, action := range []string{"time+", "blue.protests-", "red.red-"} {
-		if _, err := reopened.Update(id, key, Command{saved.Version, action}); !errors.Is(err, ErrFinished) {
+		if _, err := reopened.Update(id, key, Command{Version: saved.Version, Action: action}); !errors.Is(err, ErrFinished) {
 			t.Fatal(action, err)
 		}
+	}
+}
+
+func TestInputTimingIsOptionalAndDoesNotControlTimerOrRetries(t *testing.T) {
+	now := time.Unix(500, 0)
+	original, err := New(Setup{Red: "А", Blue: "Б", Seconds: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, delay := range []int64{-99999, 0, 45, 30001} {
+		stamp := now.UnixMilli() - delay
+		next, err := original.Apply(Command{Action: "start", Version: 1, InputAt: stamp}, now)
+		if err != nil || next.Deadline != now.Add(time.Minute).UnixMilli() || next.Remaining != 60000 {
+			t.Fatal(next, err)
+		}
+		if delay > 30000 || delay < -250 {
+			stamp = 0
+		}
+		if next.InputAt != stamp {
+			t.Fatal(delay, next.InputAt)
+		}
+		if reset, err := next.Apply(Command{Action: "red+", Version: 2}, now); err != nil || reset.InputAt != 0 {
+			t.Fatal(reset, err)
+		}
+	}
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, key, _, err := store.Create(original.Setup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := Command{Version: 1, Action: "red+", InputAt: time.Now().UnixMilli() - 50}
+	saved, err := store.Update(id, key, command)
+	if err != nil || saved.InputAt != command.InputAt {
+		t.Fatal(saved, err)
+	}
+	command.InputAt++
+	retry, err := store.Update(id, key, command)
+	if err != nil || retry != saved || retry.RedScore != 1 {
+		t.Fatal(retry, err)
 	}
 }
