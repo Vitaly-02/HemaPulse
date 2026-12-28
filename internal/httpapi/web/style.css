@@ -1,0 +1,30 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f3f5f8; color: #15263c; font: 16px/1.5 system-ui, sans-serif }
+.wrap { width: min(1110px, 92%); margin: auto }
+header { background: #12243a; color: white }
+header .wrap { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; font-size: 14px }
+header strong { font-size: 24px; letter-spacing: -1px }
+header strong span { color: #59e4bc }
+h1 { margin: 42px 0 0; font-size: clamp(30px, 5vw, 42px); letter-spacing: -1px }
+h2, h3 { margin: 0 }
+p { color: #53647b; margin: 6px 0 24px }
+.layout { display: grid; grid-template-columns: minmax(320px, 2fr) 3fr; gap: 24px; align-items: start; padding-bottom: 48px }
+section, form { padding: clamp(16px, 3vw, 32px); background: white; border: 1px solid #dfe5eb; border-radius: 16px; min-width: 0 }
+label, summary, button { font-weight: 600 }
+button, summary { cursor: pointer }
+summary { color: #086c60; padding: 18px 0 }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+fieldset:disabled { display: none }
+input, select, button { display: block; width: 100%; padding: 12px; font: inherit; border-radius: 8px; border: 1px solid #c5d0da; background: white; color: inherit; margin: 6px 0 15px }
+button { margin-bottom: 0; background: #07695e; color: white; border: none; font-weight: 600 }
+button[type=reset] { font-size: 14px; background: white; color: #086c60 }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 22px 0 14px; background: #e6f7f3; color: #07564e; border-radius: 10px; padding: 16px; gap: 8px; font-size: 14px }
+b { display: block; font-size: 30px }
+#pools div { display: flex; gap: 24px; padding: 14px 0; border-top: 1px solid #e4e9ef; font-variant-numeric: tabular-nums }
+#pools strong { flex: 0 0 70px }
+[role=alert] { color: #a51f33; margin: 0 }
+@media (max-width: 780px) {
+  .layout { grid-template-columns: 1fr }
+  header .wrap { font-size: 12px }
+  .stats { font-size: 12px }
+}

@@ -1,0 +1,7 @@
+/bin/
+/api
+.env
+.env.*
+.idea/
+*.test
+coverage.out
