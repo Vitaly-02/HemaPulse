@@ -3,25 +3,24 @@ package httpapi
 import (
 	"embed"
 	"encoding/json"
-	"io"
 	"net/http"
 
+	"github.com/Vitaly-02/HemaPulse/internal/bout"
 	"github.com/Vitaly-02/HemaPulse/internal/competition"
 )
 
 //go:embed web/*
 var assets embed.FS
 
-func Router() http.Handler {
+func Router(store *bout.Store) http.Handler {
 	mux := http.NewServeMux()
+	registerBouts(mux, store)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("POST /api/v1/preview", func(w http.ResponseWriter, r *http.Request) {
 		var input competition.Settings
-		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
-		if err != nil || json.Unmarshal(data, &input) != nil {
-			respond(w, 400, map[string]string{"error": "Проверьте формат запроса."})
+		if !decode(w, r, &input) {
 			return
 		}
 		plan, err := competition.Preview(input)

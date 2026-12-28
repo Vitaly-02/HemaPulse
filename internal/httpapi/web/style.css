@@ -28,3 +28,4 @@ b { display: block; font-size: 30px }
   header .wrap { font-size: 12px }
   .stats { font-size: 12px }
 }
+header a { color: #59e4bc; font-weight: 600 }

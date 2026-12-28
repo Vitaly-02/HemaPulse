@@ -4,10 +4,16 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/Vitaly-02/HemaPulse/internal/bout"
 )
 
 func TestRoutes(t *testing.T) {
-	router := Router()
+	store, err := bout.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := Router(store)
 	const standard = `{"participants":12,"format":"auto","seeding":"snake","quota":"auto"}`
 	for _, tc := range []struct {
 		method, path, body string

@@ -11,13 +11,19 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Vitaly-02/HemaPulse/internal/bout"
 	"github.com/Vitaly-02/HemaPulse/internal/httpapi"
 )
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address")
+	dir := flag.String("data", "data", "directory for local bout records")
 	flag.Parse()
-	server := &http.Server{Addr: *addr, Handler: httpapi.Router(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	store, err := bout.Open(*dir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	server := &http.Server{Addr: *addr, Handler: httpapi.Router(store), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	done := make(chan error, 1)

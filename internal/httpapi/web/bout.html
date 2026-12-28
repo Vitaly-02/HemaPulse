@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>HemaPulse · Ристалище</title>
+  <link rel="stylesheet" href="/web/style.css">
+  <link rel="stylesheet" href="/web/bout.css">
+  <script defer src="/web/bout.js"></script>
+</head>
+<body>
+<header><div class="wrap"><strong>Hema<span>Pulse</span></strong><a href="/">План турнира</a></div></header>
+<main class="wrap">
+  <div id="setup" hidden>
+    <h1>Пробный бой</h1>
+    <p>Проверьте пульт секретаря и зрительское табло перед турниром.</p>
+    <form>
+      <label>Красная сторона<input name="red" required maxlength="60" placeholder="Имя бойца"></label>
+      <label>Синяя сторона<input name="blue" required maxlength="60" placeholder="Имя бойца"></label>
+      <label>Время боя в секундах<input name="seconds" type="number" min="1" max="3600" value="120" required></label>
+      <button>Создать бой</button>
+    </form>
+  </div>
+  <p role="alert" hidden></p>
+  <div id="board" hidden>
+    <div class="toolbar">
+      <h2 id="mode"></h2>
+      <nav hidden><a id="share" target="_blank" rel="noopener">Открыть табло ↗</a>
+      <a href="/web/bout.html">Новый бой</a></nav>
+    </div>
+    <div class="scoreboard">
+      <section class="red">
+        <small>Красная сторона</small>
+        <h2 id="red"></h2>
+        <output id="redScore"></output>
+        <div class="controls" hidden>
+          <button data-action="red-" aria-label="Снять балл у красного">−1</button>
+          <button data-action="red+" aria-label="Балл красному">+1</button>
+        </div>
+      </section>
+      <div class="clock">
+        <span id="status"></span>
+        <time></time>
+        <button id="timer" hidden>Старт</button>
+      </div>
+      <section class="blue">
+        <small>Синяя сторона</small>
+        <h2 id="blue"></h2>
+        <output id="blueScore"></output>
+        <div class="controls" hidden>
+          <button data-action="blue-" aria-label="Снять балл у синего">−1</button>
+          <button data-action="blue+" aria-label="Балл синему">+1</button>
+        </div>
+      </section>
+    </div>
+    <div class="toolbar">
+      <span id="connection" role="status"></span>
+      <button hidden data-action="finish">Завершить бой</button>
+    </div>
+  </div>
+</main>
+</body>
+</html>
