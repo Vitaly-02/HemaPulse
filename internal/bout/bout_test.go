@@ -10,7 +10,7 @@ import (
 
 func TestClockAndResult(t *testing.T) {
 	start := time.Unix(1000, 0)
-	s, err := New(Setup{"Красный", "Синий", 60})
+	s, err := New(Setup{Red: "Красный", Blue: "Синий", Seconds: 60})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,12 +44,12 @@ func TestClockAndResult(t *testing.T) {
 }
 
 func TestNoInvalidChanges(t *testing.T) {
-	for _, setup := range []Setup{{"  ", "Б", 10}, {"А", "Б", 0}, {"А", "Б", 3601}} {
+	for _, setup := range []Setup{{Red: "  ", Blue: "Б", Seconds: 10}, {Red: "А", Blue: "Б", Seconds: 0}, {Red: "А", Blue: "Б", Seconds: 3601}} {
 		if _, err := New(setup); err == nil {
 			t.Fatal(setup)
 		}
 	}
-	s, _ := New(Setup{"А", "Б", 120})
+	s, _ := New(Setup{Red: "А", Blue: "Б", Seconds: 120})
 	for _, action := range []string{"pause", "red-", "blue-", "reset", ""} {
 		if next, err := s.Apply(Command{1, action}, time.Now()); err == nil || next != s {
 			t.Fatal(action, next)
@@ -63,7 +63,7 @@ func TestConcurrentScoreAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, key, _, err := store.Create(Setup{"А", "Б", 60})
+	id, key, _, err := store.Create(Setup{Red: "А", Blue: "Б", Seconds: 60})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestFailedWriteDoesNotPublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, key, before, err := store.Create(Setup{"А", "Б", 60})
+	id, key, before, err := store.Create(Setup{Red: "А", Blue: "Б", Seconds: 60})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestFailedWriteDoesNotPublish(t *testing.T) {
 
 func TestAdjustClock(t *testing.T) {
 	now := time.Unix(100, 0)
-	s, _ := New(Setup{"А", "Б", 10})
+	s, _ := New(Setup{Red: "А", Blue: "Б", Seconds: 10})
 	for _, step := range []struct {
 		ms                  int
 		action              string
@@ -163,7 +163,7 @@ func TestAdjustClock(t *testing.T) {
 }
 
 func TestIndependentCounters(t *testing.T) {
-	initial, _ := New(Setup{"А", "Б", 60})
+	initial, _ := New(Setup{Red: "А", Blue: "Б", Seconds: 60})
 	for _, side := range []string{"red", "blue"} {
 		for _, field := range []string{"yellow", "red", "protests"} {
 			name := side + "." + field
@@ -198,7 +198,7 @@ func TestCountersSavedWithResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, key, state, err := store.Create(Setup{"А", "Б", 90})
+	id, key, state, err := store.Create(Setup{Red: "А", Blue: "Б", Seconds: 90})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,6 +16,7 @@ let current;
 let loading = false;
 let opening = false;
 let timeout;
+let returnTarget = location.hash === "#playoff" ? params.get("match") : null;
 
 function message(text) {
   alertBox.hidden = !text;
@@ -40,32 +41,47 @@ function showPool() {
       round = match.round;
       rows.append(element("h3", "Тур " + round));
     }
-    const row = element("div", "");
-    row.className = "match";
-    const pair = element("div", "");
-    pair.append(element("span", name(match.red)), element("span", name(match.blue)));
-    row.append(pair);
-    if (match.id) {
-      const result = element("strong", match.redScore + " : " + match.blueScore);
-      result.append(element("small", match.finished ? "Завершён" : "Открыт"));
-      row.append(result);
-    }
-    if (key && !match.finished) {
-      const open = element("button", match.id ? "Продолжить" : "К бою");
-      open.dataset.match = match.number;
-      row.append(open);
-    } else if (match.id) {
-      const link = element("a", match.finished ? "Протокол" : "Табло");
-      link.href = "/web/bout.html?id=" + match.id;
-      link.target = "_blank";
-      link.rel = "noopener";
-      row.append(link);
-    } else {
-      row.append(element("small", "В очереди"));
-    }
-    rows.append(row);
+    rows.append(matchRow(match));
   }
   find("#matches").replaceChildren(rows);
+}
+
+function matchRow(match) {
+  const row = element("div", "");
+  row.className = "match";
+  row.id = "match-" + match.number;
+  const pair = element("div", "");
+  const source = match.bronze ? "Проигравший №" : "Победитель №";
+  const name = side => match[side] ? current.names[match[side] - 1] : source + match[side + "From"];
+  const red = element("span", name("red"));
+  const blue = element("span", name("blue"));
+  if (match.finished && match.redScore !== match.blueScore) {
+    const winner = match.redScore > match.blueScore ? red : blue;
+    winner.append(element("small", "Победа"));
+  }
+  pair.append(red, blue);
+  row.append(pair);
+  if (match.id) {
+    const result = element("strong", match.redScore + " : " + match.blueScore);
+    result.append(element("small", match.finished ? "Завершён" : "Открыт"));
+    row.append(result);
+  }
+  if (!match.red || !match.blue) {
+    row.append(element("small", "Ожидает результат"));
+  } else if (key && !match.finished) {
+    const open = element("button", match.id ? "Продолжить" : "К бою");
+    open.dataset.match = match.number;
+    row.append(open);
+  } else if (match.id) {
+    const link = element("a", match.finished ? "Протокол" : "Табло");
+    link.href = "/web/bout.html?id=" + match.id;
+    link.target = "_blank";
+    link.rel = "noopener";
+    row.append(link);
+  } else {
+    row.append(element("small", "В очереди"));
+  }
+  return row;
 }
 
 function render(view) {
@@ -81,13 +97,16 @@ function render(view) {
     if (selector.selectedIndex < 0) selector.selectedIndex = 0;
     find("#schedule").hidden = false;
   }
-  find("#progress").textContent = "Завершено " + view.finished + " из " + view.total +
+  find("#progress").textContent = "Пулы · завершено " + view.finished + " из " + view.total +
     " · Время боя " + view.seconds + " с";
   const complete = view.finished === view.total;
   const summary = find("#summary");
-  summary.textContent = complete ? "Все бои проведены." : "Учтены только завершённые бои.";
+  summary.textContent = complete ? "Все бои в пулах проведены." : "Учтены только завершённые бои.";
   if (view.qualified) summary.textContent += " Мест в плей-офф — " + view.qualified + ".";
-  if (complete && view.qualified) {
+  if (complete && view.qualified && !view.playoff && !key) {
+    summary.textContent += " Ожидается утверждение посева.";
+  }
+  if (complete && view.qualified && !view.playoff) {
     summary.textContent += view.cutTie
       ? " На границе отбора равенство. Жёлтым отмечены бойцы, между которыми нужно определить выход."
       : " Зелёным отмечены проходные места.";
@@ -96,7 +115,9 @@ function render(view) {
   const rows = document.createDocumentFragment();
   for (const s of view.standings) {
     const row = document.createElement("tr");
-    if (complete && view.qualified && s.place <= cutoff) {
+    if (view.playoff) {
+      if (view.playoff.seeds.includes(s.seed)) row.className = "qualified";
+    } else if (complete && view.qualified && s.place <= cutoff) {
       row.className = view.cutTie && s.place === cutoff ? "tied" : "qualified";
     }
     for (const value of [s.played ? s.place : "—", view.names[s.seed - 1], s.played, s.wins, s.draws,
@@ -105,9 +126,18 @@ function render(view) {
     }
     rows.append(row);
   }
-  find("tbody").replaceChildren(rows);
+  find("#classification").replaceChildren(rows);
+  const firstDraw = !current?.playoff && view.playoff;
   current = view;
   showPool();
+  showSeeding(view);
+  showPlayoff(view);
+  showResults(view);
+  if (firstDraw && location.hash === "#playoff") {
+    const target = returnTarget ? document.getElementById("match-" + returnTarget) : null;
+    (target || find("#playoff")).scrollIntoView({ block: target ? "center" : "start" });
+    returnTarget = null;
+  }
 }
 
 async function refresh() {
@@ -129,13 +159,13 @@ async function refresh() {
     message("Не удалось обновить результаты. Повторяем подключение…");
   } finally {
     loading = false;
-    if (!current || current.finished < current.total) {
+    if (!current?.results) {
       timeout = setTimeout(refresh, 4000);
     }
   }
 }
 
-find("#matches").addEventListener("click", async event => {
+find("#schedule").addEventListener("click", async event => {
   const number = event.target.dataset.match;
   if (!number || !key || opening) return;
   opening = true;
@@ -151,7 +181,7 @@ find("#matches").addEventListener("click", async event => {
       message(fight.error);
       return;
     }
-    location.assign("/web/bout.html?id=" + fight.id + "&edit=1&event=" + encodeURIComponent(id) + "#" + selector.value);
+    location.assign("/web/bout.html?id=" + fight.id + "&edit=1&event=" + encodeURIComponent(id) + "&match=" + number + (event.target.closest("#bracket") ? "#playoff" : "#" + selector.value));
   } catch {
     message("Проверьте соединение и откройте эту же встречу повторно.");
   } finally {

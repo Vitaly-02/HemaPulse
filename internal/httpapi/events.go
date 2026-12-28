@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"strconv"
@@ -27,7 +28,7 @@ func registerEvents(mux *http.ServeMux, store *bout.Store) {
 	mux.HandleFunc("GET /api/v1/events/{id}", func(w http.ResponseWriter, r *http.Request) {
 		view, err := store.Event(r.PathValue("id"))
 		if err != nil {
-			if err == os.ErrNotExist {
+			if errors.Is(err, os.ErrNotExist) {
 				respond(w, 404, map[string]string{"error": "Турнир не найден."})
 				return
 			}
@@ -36,6 +37,22 @@ func registerEvents(mux *http.ServeMux, store *bout.Store) {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		respond(w, 200, view)
+	})
+	mux.HandleFunc("POST /api/v1/events/{id}/playoff", func(w http.ResponseWriter, r *http.Request) {
+		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			boutError(w, bout.ErrDenied)
+			return
+		}
+		var input competition.Approval
+		if !decode(w, r, &input) {
+			return
+		}
+		if err := store.ApprovePlayoff(r.PathValue("id"), key, input); err != nil {
+			boutError(w, err)
+			return
+		}
+		respond(w, 200, map[string]bool{"approved": true})
 	})
 	mux.HandleFunc("POST /api/v1/events/{id}/matches/{number}", func(w http.ResponseWriter, r *http.Request) {
 		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

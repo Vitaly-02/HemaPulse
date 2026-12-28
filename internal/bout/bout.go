@@ -14,9 +14,10 @@ var (
 )
 
 type Setup struct {
-	Red     string `json:"red"`
-	Blue    string `json:"blue"`
-	Seconds int    `json:"seconds"`
+	Knockout bool   `json:"knockout,omitempty"`
+	Red      string `json:"red"`
+	Blue     string `json:"blue"`
+	Seconds  int    `json:"seconds"`
 }
 
 type Counters struct {
@@ -103,6 +104,9 @@ func (s State) Apply(c Command, now time.Time) (State, error) {
 		}
 		next.Deadline = 0
 	case "finish":
+		if s.Knockout && next.RedScore == next.BlueScore {
+			return s, errors.New("Для плей-офф нужен победитель. Проведите дополнительный обмен.")
+		}
 		next.Deadline = 0
 		next.Finished = true
 	default:

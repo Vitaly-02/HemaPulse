@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>HemaPulse · Пулы</title>
+  <title>HemaPulse · Турнир</title>
   <link rel="stylesheet" href="/web/style.css">
+  <script defer src="/web/playoff.js"></script>
   <script defer src="/web/event.js"></script>
 </head>
 <body>
@@ -19,6 +20,33 @@
       <a id="public" hidden target="_blank" rel="noopener">Открыть для зрителей ↗</a>
       <button id="refresh">Обновить</button>
     </div>
+    <section id="results" hidden>
+      <h2>Итоговые места</h2>
+      <table>
+        <thead><tr><th>Место</th><th>Боец</th><th>Медаль</th></tr></thead>
+        <tbody id="places"></tbody>
+      </table>
+      <p id="result-rule" hidden>После первых четырёх мест учитывается этап выбывания, при одинаковом этапе — утверждённый посев. Далее идут бойцы, не прошедшие отбор.</p>
+    </section>
+    <section id="playoff" hidden>
+      <h2>Плей-офф</h2>
+      <p id="playoff-status"></p>
+      <details>
+        <summary>Утверждённый посев</summary>
+        <div id="approved-order"></div>
+      </details>
+      <p id="byes" hidden></p>
+      <div id="bracket"></div>
+    </section>
+    <form id="seeding" hidden>
+      <h2>Посев в плей-офф</h2>
+      <p id="selection"></p>
+      <ol id="seed-order"></ol>
+      <label id="reason">Решение судьи при равенстве мест (видно зрителям)
+        <input id="decision" maxlength="300" placeholder="Например, результат дополнительного боя">
+      </label>
+      <button id="approve">Утвердить посев и открыть сетку</button>
+    </form>
     <div class="layout">
       <section>
         <h2>Расписание</h2>
@@ -27,12 +55,12 @@
         <div id="matches"></div>
       </section>
       <section>
-        <h2>Общий зачёт</h2>
+        <h2>Зачёт группового этапа</h2>
         <p id="summary"></p>
         <div class="scroll">
           <table>
             <thead><tr><th>Место</th><th>Боец</th><th>Бои</th><th>Победы</th><th>Ничьи</th><th>Баллы</th><th>Разница</th></tr></thead>
-            <tbody></tbody>
+            <tbody id="classification"></tbody>
           </table>
         </div>
         <p>Порядок по доле побед, затем по разнице баллов и набранным баллам. При полном равенстве бойцы делят место.</p>

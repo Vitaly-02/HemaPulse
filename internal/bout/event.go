@@ -16,6 +16,7 @@ import (
 
 // The draw is immutable. Only opened matches have a separate fight record.
 type eventRecord struct {
+	Draw     *competition.Draw `json:",omitempty"`
 	Schedule competition.Schedule
 	KeyHash  [32]byte
 	Fights   map[int]string
@@ -41,6 +42,8 @@ type Pool struct {
 }
 
 type EventView struct {
+	Playoff   *Playoff               `json:"playoff,omitempty"`
+	Results   []Place                `json:"results,omitempty"`
 	CutTie    bool                   `json:"cutTie"`
 	Title     string                 `json:"title"`
 	Names     []string               `json:"names"`
@@ -103,31 +106,48 @@ func (s *Store) OpenMatch(id, key string, number int) (string, error) {
 	if existing, ok := data.Fights[number]; ok {
 		return existing, nil
 	}
-	index := number - 1
-	if number < 1 || number > data.Schedule.Plan.PoolFights {
-		return "", errors.New("Встречи с таким номером нет в расписании.")
+	pair, err := s.matchPair(&data, number)
+	if err != nil {
+		return "", err
 	}
-	for _, pool := range data.Schedule.Pools {
-		if index >= len(pool) {
+	names := data.Schedule.Names
+	setup := Setup{Red: names[pair.Red-1], Blue: names[pair.Blue-1], Seconds: data.Schedule.Seconds, Knockout: number > data.Schedule.Plan.PoolFights}
+	fightID, _, err := s.createFight(setup, data.KeyHash)
+	if err != nil {
+		return "", err
+	}
+	data.Fights[number] = fightID
+	if err = s.save("event-"+id, data); err != nil {
+		delete(data.Fights, number)
+		s.fights.Delete(fightID)
+		os.Remove(filepath.Join(s.dir, fightID+".json"))
+		return "", fmt.Errorf("%w: %v", ErrStorage, err)
+	}
+	return fightID, nil
+}
+
+func (s *Store) matchPair(data *eventRecord, number int) (competition.Pair, error) {
+	if number > 0 && number <= data.Schedule.Plan.PoolFights {
+		index := number - 1
+		for _, pool := range data.Schedule.Pools {
+			if index < len(pool) {
+				return pool[index], nil
+			}
 			index -= len(pool)
-			continue
 		}
-		pair := pool[index]
-		names := data.Schedule.Names
-		fightID, _, err := s.createFight(Setup{Red: names[pair.Red-1], Blue: names[pair.Blue-1], Seconds: data.Schedule.Seconds}, data.KeyHash)
-		if err != nil {
-			return "", err
-		}
-		data.Fights[number] = fightID
-		if err = s.save("event-"+id, data); err != nil {
-			delete(data.Fights, number)
-			s.fights.Delete(fightID)
-			os.Remove(filepath.Join(s.dir, fightID+".json"))
-			return "", fmt.Errorf("%w: %v", ErrStorage, err)
-		}
-		return fightID, nil
 	}
-	return "", ErrStorage
+	if data.Draw != nil && number > data.Schedule.Plan.PoolFights && number <= data.Schedule.Plan.Total {
+		stage, err := s.playoff(data)
+		if err != nil {
+			return competition.Pair{}, err
+		}
+		m := stage.Matches[number-data.Schedule.Plan.PoolFights-1]
+		if m.Red == 0 || m.Blue == 0 {
+			return competition.Pair{}, errors.New("Сначала завершите обе предыдущие встречи.")
+		}
+		return m.Pair, nil
+	}
+	return competition.Pair{}, errors.New("Встречи с таким номером нет в расписании.")
 }
 
 func (s *Store) Event(id string) (EventView, error) {
@@ -137,7 +157,11 @@ func (s *Store) Event(id string) (EventView, error) {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	draw := e.data.Schedule
+	return s.snapshot(&e.data)
+}
+
+func (s *Store) snapshot(data *eventRecord) (EventView, error) {
+	draw := data.Schedule
 	v := EventView{Title: draw.Title, Names: draw.Names, Seconds: draw.Seconds, Qualified: draw.Plan.Qualified, Total: draw.Plan.PoolFights}
 	v.Standings = make([]competition.Standing, len(draw.Names))
 	for i := range v.Standings {
@@ -148,23 +172,27 @@ func (s *Store) Event(id string) (EventView, error) {
 		pool := Pool{Seeds: draw.Plan.Seeds[i]}
 		for _, pair := range pairs {
 			number++
-			match := Match{Pair: pair, Number: number, ID: e.data.Fights[number]}
-			if match.ID != "" {
-				state, _, err := s.Read(match.ID)
-				if err != nil {
-					return EventView{}, fmt.Errorf("%w: missing match %d: %v", ErrStorage, number, err)
-				}
-				match.RedScore, match.BlueScore, match.Finished = state.RedScore, state.BlueScore, state.Finished
-				if state.Finished {
-					v.Finished++
-					v.Standings[pair.Red-1].Add(state.RedScore, state.BlueScore)
-					v.Standings[pair.Blue-1].Add(state.BlueScore, state.RedScore)
-				}
+			match, err := s.readMatch(data, pair, number)
+			if err != nil {
+				return EventView{}, err
+			}
+			if match.Finished {
+				v.Finished++
+				v.Standings[pair.Red-1].Add(match.RedScore, match.BlueScore)
+				v.Standings[pair.Blue-1].Add(match.BlueScore, match.RedScore)
 			}
 			pool.Matches = append(pool.Matches, match)
 		}
 		v.Pools = append(v.Pools, pool)
 	}
 	v.CutTie = competition.Rank(v.Standings, v.Qualified) && v.Finished == v.Total
+	if data.Draw != nil {
+		stage, err := s.playoff(data)
+		if err != nil {
+			return EventView{}, err
+		}
+		v.Playoff = stage
+	}
+	v.Results = finalPlaces(v)
 	return v, nil
 }

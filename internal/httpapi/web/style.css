@@ -58,3 +58,18 @@ textarea { font: inherit; color: inherit; display: block; width: 100%; margin-to
 @media (max-width: 890px) { .event .layout { grid-template-columns: 1fr } }
 .event tr.qualified { background: #e6f7f3 }
 .event tr.tied { background: #fff0cc }
+.event [hidden] { display: none !important }
+#playoff, #seeding, #results { margin: 0 0 22px }
+#results table { max-width: 720px }
+#results tr:nth-child(-n+3) td:last-child { color: #07564e; font-weight: 700 }
+#bracket { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; align-items: start }
+#bracket h3 { background: #e6f7f3; color: #07564e; padding: 10px; margin: 0 0 14px; border-radius: 8px }
+#bracket h4 { margin: 14px 0 4px; font-size: 14px; color: #526379 }
+#bracket .match { padding: 10px 0 }
+#approved-order { overflow-wrap: anywhere; padding-bottom: 16px }
+#seed-order { padding: 0; margin: 12px 0; max-width: 650px }
+#seed-order li { display: flex; align-items: center; gap: 8px; border-top: 1px solid #dfe5eb; padding: 6px 0; min-height: 46px }
+#seed-order span { flex: 1; overflow-wrap: anywhere }
+#seed-order .reserve { background: #fff0cc }
+#seed-order button { background: #e6f7f3; color: #07564e; width: 44px; height: 44px; font-size: 20px; padding: 0 }
+.event .match span small { display: inline-block; color: #086c60; margin-left: 6px }

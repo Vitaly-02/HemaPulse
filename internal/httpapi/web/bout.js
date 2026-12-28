@@ -137,6 +137,10 @@ async function watch() {
 find("#board").addEventListener("click", async event => {
   const action = event.target.dataset.action;
   if (!action || pending || !connected || !key || state.finished) return;
+  if (action === "finish" && state.knockout && state.redScore === state.blueScore) {
+    message("Для плей-офф нужен победитель. Проведите дополнительный обмен.");
+    return;
+  }
   if (action === "finish" && !confirm("Завершить бой со счётом " +
     state.redScore + " : " + state.blueScore + "? Результат будет зафиксирован.")) return;
   const body = JSON.stringify({ action, version: state.version });
@@ -170,7 +174,13 @@ if (!id) {
     if (eventID) {
       key = localStorage.getItem("hemapulse.event." + eventID);
       find("#back").textContent = "К расписанию";
-      find("#back").href = "/web/event.html?id=" + encodeURIComponent(eventID) + "&edit=1" + location.hash;
+      const back = find("#back");
+      back.href = "/web/event.html?id=" + encodeURIComponent(eventID) + "&edit=1" + location.hash;
+      if (params.has("match")) {
+        const target = new URL(back.href);
+        target.searchParams.set("match", params.get("match"));
+        back.href = target.href;
+      }
     } else {
       key = localStorage.getItem(keyName);
     }
