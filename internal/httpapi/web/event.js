@@ -107,6 +107,7 @@ function render(view) {
     find("h1").textContent = view.title;
     document.title = view.title + " · HemaPulse";
     find("#public").hidden = !key;
+    find("#all-screens").href = "/web/screens.html?event=" + encodeURIComponent(id);
     find("#public").href = "?id=" + encodeURIComponent(id) + location.hash;
     view.pools.forEach((pool, i) => {
       selector.add(new Option("Пул " + (i + 1) + " · " + pool.seeds.length + " бойцов", i));

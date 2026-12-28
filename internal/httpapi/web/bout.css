@@ -51,3 +51,44 @@ button:disabled { opacity: .5; cursor: default }
 .scoreboard button:disabled { opacity: .5; cursor: default }
 #ring-title { font-size: clamp(20px, 3vw, 36px); overflow-wrap: anywhere; margin: 22px 0 8px }
 #waiting { font-size: clamp(18px, 3vw, 28px); padding: 48px 0 }
+#broadcast { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums }
+#fullscreen { width: auto; margin: 0; padding: 8px 14px }
+.audience { background: #091626; color: #eef6ff }
+.audience main { width: min(96%, 2200px) }
+.audience .clock, .audience #waiting { color: #eef6ff }
+.audience .toolbar { margin: 10px 0 }
+.audience [role=alert] { color: #fee59a; background: #55251c; padding: 10px 14px; border-radius: 8px; margin-top: 12px }
+.audience .scoreboard output { font-size: clamp(60px, min(14vw, 23vh), 280px); font-variant-numeric: tabular-nums }
+.audience time { font-size: clamp(34px, min(8vw, 15vh), 150px) }
+.audience .scoreboard section { padding: clamp(12px, 2.4vmin, 42px) }
+.audience .scoreboard h2 { font-size: clamp(20px, min(3.2vw, 5vh), 62px); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.audience #live { color: #74e6cc }
+:fullscreen header { display: none }
+:fullscreen #fullscreen { font-size: 12px; padding: 4px 10px; background: #243a52 }
+:fullscreen .audience #ring-title { margin: 8px 0; font-size: clamp(18px, 3.2vh, 36px) }
+:fullscreen .audience .scoreboard { min-height: 68dvh }
+:fullscreen .audience .toolbar { margin: 6px 0 }
+@media (max-height: 640px) and (orientation: landscape) {
+  .audience .scoreboard { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px }
+  .audience .clock { grid-column: auto; grid-row: auto; display: block }
+  .audience .counter { flex-direction: row; padding: 2px 0 }
+  .audience .counter span { font-size: 12px }
+  .audience .toolbar { margin: 2px 0 }
+  .audience #mode { font-size: 14px }
+  .audience .scoreboard h2 { font-size: 18px }
+  .audience .scoreboard output { font-size: 17vh }
+}
+
+.audience .scoreboard output { line-height: 1.1 }
+.audience .scoreboard h2 { margin: 0 }
+.audience .scoreboard .counter { padding: clamp(4px, 1vh, 12px) 0 }
+.audience #status { font-size: clamp(14px, 2vw, 32px); font-weight: 600 }
+.audience .scoreboard .stepper b { color: white }
+.audience header a { color: #8debd9 }
+.audience #share, .audience #back { color: #9ae6d1 }
+@media (max-width: 760px) and (orientation: portrait) {
+  .audience .scoreboard output { font-size: min(20vw, 17vh) }
+  .audience time { font-size: min(14vw, 10vh) }
+  .audience .counter span { font-size: 13px }
+  .audience .toolbar { font-size: 14px }
+}

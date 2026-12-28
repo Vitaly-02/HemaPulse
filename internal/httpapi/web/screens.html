@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>HemaPulse · Онлайн-табло</title>
+  <link rel="stylesheet" href="/web/style.css">
+  <script defer src="/web/screens.js"></script>
+</head>
+<body>
+<header><div class="wrap"><strong>Hema<span>Pulse</span></strong><a href="/">План турнира</a></div></header>
+<main class="wrap screens">
+  <h1>Онлайн-табло</h1>
+  <p>Откройте ристалище на экране зала. Табло переключится при вызове следующей пары.</p>
+  <form>
+    <label>Ссылка на расписание или код турнира
+      <input id="source" placeholder="Вставьте ссылку организатора или зрителя" required autocomplete="off">
+    </label>
+    <button>Показать ристалища</button>
+    <p role="alert" hidden></p>
+  </form>
+  <section id="list" hidden>
+    <h2></h2>
+    <div id="displays"></div>
+  </section>
+  <p><a href="/web/bout.html">Проверить табло на пробном бое →</a></p>
+</main>
+</body>
+</html>

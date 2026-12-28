@@ -114,3 +114,12 @@ textarea { font: inherit; color: inherit; display: block; width: 100%; margin-to
 #disable-desk { color: #96263d; border: 1px solid #dcb4be; background: white }
 #close-desk, .event .desk-access { background: transparent; padding: 6px 0; color: #07695e }
 #desk-link { font-size: 15px }
+header .wrap { flex-wrap: wrap; gap: 12px }
+header .boards-link { margin-left: auto; color: #59e4bc }
+.screens { max-width: 720px }
+.screens section { margin: 20px 0 }
+.screens h2 { overflow-wrap: anywhere }
+#displays { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); margin-top: 20px }
+#displays a { background: #086c60; font-weight: 650; color: white; text-decoration: none; text-align: center; padding: 18px; border-radius: 12px }
+#displays a:hover { background: #085146 }
+#displays a:focus-visible { outline: 3px solid #1857ad; outline-offset: 3px }

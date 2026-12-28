@@ -13,7 +13,6 @@ const keyName = "hemapulse.bout." + id;
 const station = !id && tournament && ring;
 const stationURL = "/api/v1/events/" + encodeURIComponent(tournament) + "/rings/" + encodeURIComponent(ring);
 let stationNumber = 0;
-let stationCursor = "";
 let lostAccess = false;
 let key;
 let state;
@@ -76,10 +75,15 @@ for (const side of ["red", "blue"]) {
   }
 }
 
+let shown, drawn, online, saving;
 function tick() {
   const running = Boolean(state.deadlineMs);
-  const elapsed = running ? performance.now() - received : 0;
-  const seconds = Math.max(0, Math.ceil((state.remainingMs - elapsed) / 1000));
+  const seconds = Math.ceil(live.remaining(state, received) / 1000);
+  if (seconds === shown && state === drawn && connected === online && pending === saving) return;
+  shown = seconds;
+  drawn = state;
+  online = connected;
+  saving = pending;
   const digits = n => String(n).padStart(2, "0");
   find("time").textContent = digits(Math.floor(seconds / 60)) + ":" + digits(seconds % 60);
   find("#status").textContent = state.finished ? "Завершён" :
@@ -124,30 +128,6 @@ function render(next) {
   controls();
 }
 
-async function watch() {
-  while (true) {
-    try {
-      if (state?.finished) {
-        await new Promise(resolve => setTimeout(resolve, 12000));
-        if (document.hidden) continue;
-        render(await request(url));
-      } else {
-        render(await request(url + (state ? "?after=" + state.version : "")));
-      }
-    } catch (error) {
-      connected = false;
-      if (state) controls();
-      if (error.status === 404) {
-        message(error.message);
-        return;
-      }
-      if (!state) message("Нет связи с табло. Повторяем подключение…");
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      if (!state) message("");
-    }
-  }
-}
-
 find("#board").addEventListener("click", async event => {
   const action = event.target.dataset.action;
   if (!state || !action || pending || !connected || !key || state.finished) return;
@@ -171,7 +151,7 @@ find("#board").addEventListener("click", async event => {
     });
     if (!station || assigned === stationNumber) render(reply);
   } catch (error) {
-    if (station) alertBox.dataset.checkScore = "1";
+    alertBox.dataset.checkScore = "1";
     message(error.status ? error.message : "Ответ не получен. Проверьте счёт перед следующим действием.");
     if (station && error.status === 403) {
       lostAccess = true;
@@ -180,8 +160,10 @@ find("#board").addEventListener("click", async event => {
       render(state);
     } else {
       try {
-        if (station) displayRing(await request(stationURL));
-        else render(await request(url));
+        if (station) {
+          const latest = await request(stationURL);
+          if (stationNumber === assigned) displayRing(latest);
+        } else render(await request(url));
       } catch {
         connected = false;
       }
@@ -209,31 +191,6 @@ function displayRing(display) {
   } else {
     find("#board").hidden = true;
   }
-  stationCursor = "?after=" + stationNumber + ":" + (state?.version || 0);
-}
-
-async function watchRing() {
-  while (true) {
-    try {
-      const display = await request(stationURL + stationCursor);
-      if (!pending) {
-        displayRing(display);
-        if (!lostAccess && !alertBox.dataset.checkScore) message("");
-      } else {
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-    } catch (error) {
-      stationCursor = "";
-      connected = false;
-      if (state) controls();
-      if ([400, 404, 422].includes(error.status)) {
-        message(error.message);
-        return;
-      }
-      message("Нет связи с ристалищем. Показаны последние подтверждённые данные.");
-      await new Promise(resolve => setTimeout(resolve, 1500));
-    }
-  }
 }
 
 if (station) {
@@ -255,8 +212,6 @@ if (station) {
     lostAccess = !key;
     if (!key) message("Откройте личную ссылку, выданную организатором.");
   }
-  setInterval(() => { if (state && !state.finished) tick(); }, 100);
-  watchRing();
 } else if (!id) {
   setup.hidden = false;
 } else {
@@ -285,6 +240,32 @@ if (station) {
     returnURL.searchParams.set("ring", ring);
     find("#back").href = returnURL.href;
   }
-  setInterval(() => { if (state && !state.finished) tick(); }, 100);
-  watch();
+}
+
+if (station || id) {
+  find("#broadcast").hidden = false;
+  const screen = find("#fullscreen");
+  screen.hidden = !document.fullscreenEnabled;
+  screen.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      message("Браузер заблокировал полноэкранный режим. Попробуйте F11.");
+    }
+  });
+  document.addEventListener("fullscreenchange", () => {
+    screen.textContent = document.fullscreenElement ? "Свернуть ↙" : "Во весь экран ⛶";
+  });
+  document.body.classList.toggle("audience", !key);
+  setInterval(() => { if (state && !state.finished) tick(); }, 25);
+  live.follow(station ? stationURL : url, Boolean(station), snapshot => {
+    if (station) displayRing(snapshot);
+    else render(snapshot);
+    if (!lostAccess && !alertBox.dataset.checkScore && !(params.has("edit") && !key)) message("");
+  }, text => {
+    connected = false;
+    if (state) controls();
+    message(text);
+  });
 }

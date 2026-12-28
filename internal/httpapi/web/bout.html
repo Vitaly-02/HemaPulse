@@ -7,6 +7,7 @@
   <title>HemaPulse · Ристалище</title>
   <link rel="stylesheet" href="/web/style.css">
   <link rel="stylesheet" href="/web/bout.css">
+  <script defer src="/web/live.js"></script>
   <script defer src="/web/bout.js"></script>
 </head>
 <body>
@@ -23,6 +24,10 @@
     </form>
   </div>
   <p role="alert" hidden></p>
+  <div id="broadcast" hidden>
+    <span id="live" role="status">Подключение…</span>
+    <button id="fullscreen" type="button">Во весь экран ⛶</button>
+  </div>
   <h1 id="ring-title" hidden></h1>
   <p id="waiting" hidden role="status">Ожидаем вызов первой пары…</p>
   <div id="board" hidden>

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,6 +27,11 @@ func main() {
 	server := &http.Server{Addr: *addr, Handler: httpapi.Router(store), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// Stop long-lived display streams when the HTTP server begins draining.
+	streamContext, cancelStreams := context.WithCancel(context.Background())
+	defer cancelStreams()
+	server.BaseContext = func(net.Listener) context.Context { return streamContext }
+	server.RegisterOnShutdown(cancelStreams)
 	done := make(chan error, 1)
 	go func() {
 		log.Printf("HemaPulse http://%s", *addr)
