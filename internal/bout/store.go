@@ -136,6 +136,11 @@ func (s *Store) Update(id, key string, c Command) (State, error) {
 	if sha256.Sum256([]byte(key)) != f.data.KeyHash {
 		return State{}, ErrDenied
 	}
+	return s.applyLocked(id, f, c)
+}
+
+// The caller has verified the protocol key or the current station assignment.
+func (s *Store) applyLocked(id string, f *fight, c Command) (State, error) {
 	// The same action against the same revision can only be committed once.
 	if c == f.data.Last && c.Version > 0 {
 		return f.data.State.Snapshot(time.Now()), nil

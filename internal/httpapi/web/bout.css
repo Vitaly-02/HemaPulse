@@ -49,3 +49,5 @@ button:disabled { opacity: .5; cursor: default }
   .scoreboard section { min-width: 0 }
 }
 .scoreboard button:disabled { opacity: .5; cursor: default }
+#ring-title { font-size: clamp(20px, 3vw, 36px); overflow-wrap: anywhere; margin: 22px 0 8px }
+#waiting { font-size: clamp(18px, 3vw, 28px); padding: 48px 0 }

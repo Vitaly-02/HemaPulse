@@ -117,6 +117,7 @@ launch.addEventListener("submit", async event => {
   const submit = launch.querySelector("button");
   const input = Object.fromEntries(new FormData(launch));
   input.seconds = Number(input.seconds);
+  input.rings = Number(input.rings);
   submit.disabled = true;
   error.hidden = true;
   try {

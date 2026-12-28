@@ -13,6 +13,7 @@ if (params.has("edit")) {
 const selector = find("#pool");
 const alertBox = find("[role=alert]");
 let current;
+let ringState;
 let loading = false;
 let opening = false;
 let timeout;
@@ -66,11 +67,17 @@ function matchRow(match) {
     result.append(element("small", match.finished ? "Завершён" : "Открыт"));
     row.append(result);
   }
-  if (!match.red || !match.blue) {
+  const assigned = ringState.active.get(match.number);
+  const occupied = ringState.busy.get(match.red) || ringState.busy.get(match.blue);
+  if (assigned) row.append(element("small", "Ристалище №" + assigned));
+  if (!match.id && occupied) {
+    row.append(element("small", "Боец занят · №" + occupied));
+  } else if (!match.red || !match.blue) {
     row.append(element("small", "Ожидает результат"));
   } else if (key && !match.finished) {
     const open = element("button", match.id ? "Продолжить" : "К бою");
     open.dataset.match = match.number;
+    if (assigned) open.dataset.ring = assigned;
     open.dataset.red = match.red;
     open.dataset.blue = match.blue;
     row.append(open);
@@ -140,6 +147,7 @@ function render(view) {
   find("#classification").replaceChildren(rows);
   const firstDraw = !current?.playoff && view.playoff;
   current = view;
+  ringState = showRings(view);
   showPool();
   showSeeding(view);
   showPlayoff(view);
@@ -177,21 +185,28 @@ async function refresh() {
 find("#schedule").addEventListener("click", async event => {
   const number = event.target.dataset.match;
   if (!number || !key || opening) return;
+  const ring = Number(event.target.dataset.ring || find("#ring-choice").value);
+  const isPlayoff = Number(number) > current.total;
+  const pool = current.pools.findIndex(group => group.matches.some(m => m.number === Number(number)));
   opening = true;
   event.target.disabled = true;
   try {
     const response = await fetch(url + "/matches/" + number, {
       method: "POST",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify({ red: Number(event.target.dataset.red), blue: Number(event.target.dataset.blue) }),
+      body: JSON.stringify({ ring, red: Number(event.target.dataset.red), blue: Number(event.target.dataset.blue) }),
       signal: AbortSignal.timeout(10000),
     });
     const fight = await response.json();
     if (!response.ok) {
       message(fight.error);
+      alertBox.scrollIntoView({ block: "nearest" });
       return;
     }
-    location.assign("/web/bout.html?id=" + fight.id + "&edit=1&event=" + encodeURIComponent(id) + "&match=" + number + (event.target.closest("#bracket") ? "#playoff" : "#" + selector.value));
+    const desk = new URL("/web/bout.html", location.origin);
+    desk.search = new URLSearchParams({ id: fight.id, edit: 1, event: id, match: number, ring: fight.ring });
+    desk.hash = isPlayoff ? "playoff" : String(pool);
+    location.assign(desk.href);
   } catch {
     message("Проверьте соединение и откройте эту же встречу повторно.");
   } finally {
@@ -200,11 +215,18 @@ find("#schedule").addEventListener("click", async event => {
   }
 });
 
+find("#ring-choice").addEventListener("change", event => {
+  const page = new URL(location.href);
+  page.searchParams.set("ring", event.target.value);
+  history.replaceState(null, "", page.href);
+});
+
 selector.addEventListener("change", () => {
   history.replaceState(null, "", "#" + selector.value);
   find("#public").hash = location.hash;
   showPool();
 });
+setupDeskAccess();
 find("#refresh").addEventListener("click", refresh);
 window.addEventListener("pageshow", refresh);
 document.addEventListener("visibilitychange", refresh);

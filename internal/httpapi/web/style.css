@@ -96,3 +96,21 @@ textarea { font: inherit; color: inherit; display: block; width: 100%; margin-to
 #correction button:disabled { opacity: .55; cursor: wait }
 #correction .actions { margin: 12px 0 }
 #edit-title { overflow-wrap: anywhere }
+#dispatch { margin-bottom: 22px }
+#rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px }
+#rings article { background: #f5f8fc; border: 1px solid #dfe6ee; border-radius: 12px; padding: 16px; overflow-wrap: anywhere }
+#rings h3 { margin: 0 0 12px; color: #15263c; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+#rings p { margin: 0 0 10px }
+.ring-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; padding: 12px 0; border-top: 1px solid #dfe6ee }
+.ring-pair small { grid-column: 1 / -1; color: #4b617a }
+.ring-pair span { font-weight: 600 }
+.ring-pair strong { font-variant-numeric: tabular-nums }
+.ring-pair button { grid-column: 1 / -1; justify-self: start }
+#assign-ring { max-width: 440px }
+#desk-dialog { width: min(94vw, 520px); padding: 22px; border: 0; border-radius: 16px; color: inherit }
+#desk-dialog::backdrop { background: #102037aa }
+#desk-dialog [role=status] { margin: 16px 0 }
+#desk-dialog .actions { margin: 14px 0 }
+#disable-desk { color: #96263d; border: 1px solid #dcb4be; background: white }
+#close-desk, .event .desk-access { background: transparent; padding: 6px 0; color: #07695e }
+#desk-link { font-size: 15px }

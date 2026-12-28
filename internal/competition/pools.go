@@ -9,6 +9,7 @@ import (
 )
 
 type Entry struct {
+	Rings    int      `json:"rings"`
 	Title    string   `json:"title"`
 	Names    []string `json:"names"`
 	Seconds  int      `json:"seconds"`
@@ -28,6 +29,12 @@ type Schedule struct {
 }
 
 func SchedulePools(entry Entry) (Schedule, error) {
+	if entry.Rings == 0 {
+		entry.Rings = 2
+	}
+	if entry.Rings < 1 || entry.Rings > 16 {
+		return Schedule{}, errors.New("Количество ристалищ — от 1 до 16.")
+	}
 	entry.Title = strings.TrimSpace(entry.Title)
 	if entry.Title == "" || utf8.RuneCountInString(entry.Title) > 100 {
 		return Schedule{}, errors.New("Укажите название турнира длиной до 100 символов.")

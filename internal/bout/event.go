@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/Vitaly-02/HemaPulse/internal/competition"
@@ -15,6 +16,8 @@ import (
 
 // The draw is immutable. Only opened matches have a separate fight record.
 type eventRecord struct {
+	Desks       map[int][32]byte  `json:",omitempty"`
+	Rings       []ringSlot        `json:",omitempty"`
 	Withdrawals int               `json:",omitempty"`
 	Draw        *competition.Draw `json:",omitempty"`
 	Schedule    competition.Schedule
@@ -23,8 +26,9 @@ type eventRecord struct {
 }
 
 type event struct {
-	mu   sync.Mutex
-	data eventRecord
+	called map[int]chan struct{}
+	mu     sync.Mutex
+	data   eventRecord
 }
 
 type Match struct {
@@ -44,6 +48,7 @@ type Pool struct {
 }
 
 type EventView struct {
+	Rings     []Ring                 `json:"rings"`
 	Revision  int                    `json:"revision"`
 	Playoff   *Playoff               `json:"playoff,omitempty"`
 	Results   []Place                `json:"results,omitempty"`
@@ -64,7 +69,7 @@ func (s *Store) CreateEvent(input competition.Entry) (string, string, error) {
 		return "", "", err
 	}
 	id, key := newID(), rand.Text()
-	data := eventRecord{Schedule: schedule, KeyHash: sha256.Sum256([]byte(key)), Fights: make(map[int]string)}
+	data := eventRecord{Rings: make([]ringSlot, schedule.Rings), Schedule: schedule, KeyHash: sha256.Sum256([]byte(key)), Fights: make(map[int]string)}
 	if err = s.save("event-"+id, data); err != nil {
 		return "", "", fmt.Errorf("%w: %v", ErrStorage, err)
 	}
@@ -90,6 +95,9 @@ func (s *Store) eventByID(id string) (*event, error) {
 	if err = json.Unmarshal(raw, &data); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrStorage, err)
 	}
+	if err = s.restoreRings(&data); err != nil {
+		return nil, err
+	}
 	found, _ := s.events.LoadOrStore(id, &event{data: data})
 	return found.(*event), nil
 }
@@ -102,40 +110,64 @@ func (s *Store) OpenMatch(id, key string, number int) (string, error) {
 // OpenPair checks the displayed opponents under the same lock as creating the protocol.
 // A judge may have changed a prior result since the secretary loaded the draw.
 func (s *Store) OpenPair(id, key string, number int, expected *competition.Pair) (string, error) {
+	fightID, _, err := s.Dispatch(id, key, number, expected, 0)
+	return fightID, err
+}
+
+func (s *Store) Dispatch(id, key string, number int, expected *competition.Pair, requested int) (string, int, error) {
 	e, err := s.eventByID(id)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	data := e.data
 	if sha256.Sum256([]byte(key)) != data.KeyHash {
-		return "", ErrDenied
+		return "", 0, ErrDenied
 	}
 	pair, err := s.matchPair(&data, number)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	if expected != nil && (expected.Red != pair.Red || expected.Blue != pair.Blue) {
-		return "", ErrConflict
+		return "", 0, ErrConflict
 	}
 	if existing, ok := data.Fights[number]; ok {
-		return existing, nil
+		for i, slot := range data.Rings {
+			if slot.Number == number {
+				if requested != 0 && i+1 != requested {
+					return "", 0, fmt.Errorf("Встреча уже открыта на ристалище №%d.", i+1)
+				}
+				return existing, i + 1, nil
+			}
+		}
+		return existing, 0, nil
+	}
+	ring, err := s.chooseRing(&data, pair, requested)
+	if err != nil {
+		return "", 0, err
 	}
 	names := data.Schedule.Names
 	setup := Setup{Red: names[pair.Red-1], Blue: names[pair.Blue-1], Seconds: data.Schedule.Seconds, Knockout: number > data.Schedule.Plan.PoolFights}
 	fightID, _, err := s.createFight(setup, data.KeyHash)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
+	data.Rings = slices.Clone(data.Rings)
+	data.Rings[ring-1] = ringSlot{number, pair.Red, pair.Blue}
 	data.Fights[number] = fightID
 	if err = s.save("event-"+id, data); err != nil {
 		delete(data.Fights, number)
 		s.fights.Delete(fightID)
 		os.Remove(filepath.Join(s.dir, fightID+".json"))
-		return "", fmt.Errorf("%w: %v", ErrStorage, err)
+		return "", 0, fmt.Errorf("%w: %v", ErrStorage, err)
 	}
-	return fightID, nil
+	e.data = data
+	if signal := e.called[ring]; signal != nil {
+		close(signal)
+		delete(e.called, ring)
+	}
+	return fightID, ring, nil
 }
 
 func (s *Store) matchPair(data *eventRecord, number int) (competition.Pair, error) {
@@ -169,7 +201,11 @@ func (s *Store) Event(id string) (EventView, error) {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return s.snapshot(&e.data)
+	view, err := s.snapshot(&e.data)
+	if err == nil {
+		view.ringQueues(e.data.Rings)
+	}
+	return view, err
 }
 
 func (s *Store) snapshot(data *eventRecord) (EventView, error) {

@@ -7,6 +7,7 @@
   <title>HemaPulse · Турнир</title>
   <link rel="stylesheet" href="/web/style.css">
   <script defer src="/web/playoff.js"></script>
+  <script defer src="/web/rings.js"></script>
   <script defer src="/web/event.js"></script>
   <script defer src="/web/correction.js"></script>
 </head>
@@ -21,6 +22,14 @@
       <a id="public" hidden target="_blank" rel="noopener">Открыть для зрителей ↗</a>
       <button id="refresh">Обновить</button>
     </div>
+    <section id="dispatch">
+      <h2>Ристалища</h2>
+      <p>Порядок вызова предварительный. Открытие протокола занимает ристалище и обоих бойцов до завершения встречи.</p>
+      <div id="rings"></div>
+      <label id="assign-ring" hidden>Для ручного вызова из расписания
+        <select id="ring-choice"><option value="0">Первое свободное ристалище</option></select>
+      </label>
+    </section>
     <section id="results" hidden>
       <h2>Итоговые места</h2>
       <table>
@@ -68,6 +77,20 @@
       </section>
     </div>
   </div>
+  <dialog id="desk-dialog" aria-labelledby="desk-name">
+    <h2 id="desk-name"></h2>
+    <p>Пульт ведёт счёт всех боёв этого ристалища до отзыва доступа. Вызов пар и исправление результатов остаются у организатора.</p>
+    <div class="actions">
+      <button id="issue-desk">Выдать ссылку</button>
+      <button id="disable-desk">Отозвать доступ</button>
+    </div>
+    <div id="desk-output" hidden>
+      <label>Личная ссылка секретаря<input id="desk-link" readonly></label>
+      <button id="copy-desk">Скопировать</button>
+    </div>
+    <p id="desk-status" role="status"></p>
+    <button id="close-desk">Закрыть</button>
+  </dialog>
   <dialog id="correction" aria-labelledby="edit-title">
     <form id="correction-form">
       <h2 id="edit-title"></h2>

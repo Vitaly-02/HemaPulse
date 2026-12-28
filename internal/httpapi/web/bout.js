@@ -5,9 +5,16 @@ const alertBox = find("[role=alert]");
 const timer = find("#timer");
 const params = new URLSearchParams(location.search);
 const id = params.get("id");
+const ring = params.get("ring");
+const tournament = params.get("event");
 const endpoint = "/api/v1/bouts";
 const url = endpoint + "/" + encodeURIComponent(id);
 const keyName = "hemapulse.bout." + id;
+const station = !id && tournament && ring;
+const stationURL = "/api/v1/events/" + encodeURIComponent(tournament) + "/rings/" + encodeURIComponent(ring);
+let stationNumber = 0;
+let stationCursor = "";
+let lostAccess = false;
 let key;
 let state;
 let received;
@@ -143,29 +150,41 @@ async function watch() {
 
 find("#board").addEventListener("click", async event => {
   const action = event.target.dataset.action;
-  if (!action || pending || !connected || !key || state.finished) return;
+  if (!state || !action || pending || !connected || !key || state.finished) return;
   if (action === "finish" && state.knockout && state.redScore === state.blueScore) {
     message("Для плей-офф нужен победитель. Проведите дополнительный обмен.");
     return;
   }
   if (action === "finish" && !confirm("Завершить бой со счётом " +
     state.redScore + " : " + state.blueScore + "? Результат будет зафиксирован.")) return;
-  const body = JSON.stringify({ action, version: state.version });
+  const assigned = stationNumber;
+  const body = JSON.stringify({ action, version: state.version, number: station ? assigned : undefined });
   pending = true;
+  delete alertBox.dataset.checkScore;
   message("");
   controls();
   try {
-    render(await request(url + "/commands", {
+    const reply = await request((station ? stationURL : url) + "/commands", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
       body,
-    }));
+    });
+    if (!station || assigned === stationNumber) render(reply);
   } catch (error) {
+    if (station) alertBox.dataset.checkScore = "1";
     message(error.status ? error.message : "Ответ не получен. Проверьте счёт перед следующим действием.");
-    try {
-      render(await request(url));
-    } catch {
-      connected = false;
+    if (station && error.status === 403) {
+      lostAccess = true;
+      key = null;
+      message("Доступ к пульту отозван. Запросите у организатора новую ссылку.");
+      render(state);
+    } else {
+      try {
+        if (station) displayRing(await request(stationURL));
+        else render(await request(url));
+      } catch {
+        connected = false;
+      }
     }
   } finally {
     pending = false;
@@ -173,7 +192,72 @@ find("#board").addEventListener("click", async event => {
   }
 });
 
-if (!id) {
+function displayRing(display) {
+  const title = display.title + " · Ристалище №" + display.ring;
+  document.title = title;
+  find("#ring-title").hidden = false;
+  find("#ring-title").textContent = title + (display.number ? " · Бой №" + display.number : "");
+  find("#waiting").hidden = Boolean(display.state);
+  if (stationNumber !== display.number) {
+    stationNumber = display.number;
+    delete alertBox.dataset.checkScore;
+    state = null; // Protocol versions restart at one when the next pair is called.
+  }
+  if (display.state) {
+    render(display.state);
+    if (state.finished) find("#status").textContent = "Итог боя";
+  } else {
+    find("#board").hidden = true;
+  }
+  stationCursor = "?after=" + stationNumber + ":" + (state?.version || 0);
+}
+
+async function watchRing() {
+  while (true) {
+    try {
+      const display = await request(stationURL + stationCursor);
+      if (!pending) {
+        displayRing(display);
+        if (!lostAccess && !alertBox.dataset.checkScore) message("");
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    } catch (error) {
+      stationCursor = "";
+      connected = false;
+      if (state) controls();
+      if ([400, 404, 422].includes(error.status)) {
+        message(error.message);
+        return;
+      }
+      message("Нет связи с ристалищем. Показаны последние подтверждённые данные.");
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+  }
+}
+
+if (station) {
+  const publicURL = new URL(location.href);
+  publicURL.hash = "";
+  publicURL.searchParams.delete("desk");
+  find("#share").href = publicURL.href;
+  find("#back").hidden = true;
+  if (params.has("desk")) {
+    const token = location.hash.slice(1);
+    history.replaceState(null, "", location.pathname + location.search);
+    const storageKey = "hemapulse.desk." + tournament + "." + ring;
+    try {
+      if (token) localStorage.setItem(storageKey, token);
+      key = token || localStorage.getItem(storageKey);
+    } catch {
+      key = token;
+    }
+    lostAccess = !key;
+    if (!key) message("Откройте личную ссылку, выданную организатором.");
+  }
+  setInterval(() => { if (state && !state.finished) tick(); }, 100);
+  watchRing();
+} else if (!id) {
   setup.hidden = false;
 } else {
   if (params.has("edit")) {
@@ -194,6 +278,13 @@ if (!id) {
     if (!key) message("Ключ секретаря отсутствует в этом браузере. Открыто зрительское табло.");
   }
   find("#share").href = "?id=" + encodeURIComponent(id);
+  if (tournament && Number(ring) > 0) {
+    find("#share").href = "?event=" + encodeURIComponent(tournament) + "&ring=" + encodeURIComponent(ring);
+    find("#share").textContent = "Табло ристалища №" + ring + " ↗";
+    const returnURL = new URL(find("#back").href);
+    returnURL.searchParams.set("ring", ring);
+    find("#back").href = returnURL.href;
+  }
   setInterval(() => { if (state && !state.finished) tick(); }, 100);
   watch();
 }
