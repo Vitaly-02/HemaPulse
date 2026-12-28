@@ -50,6 +50,25 @@ form.addEventListener("submit", async event => {
   }
 });
 
+const counters = [];
+for (const side of ["red", "blue"]) {
+  const panel = find("." + side);
+  const title = panel.querySelector("small").textContent;
+  for (const [field, label] of [["yellow", "Жёлтые карточки"], ["red", "Красные карточки"], ["protests", "Протесты"]]) {
+    const row = find("#counter").content.firstElementChild.cloneNode(true);
+    row.classList.add(field + "-stat");
+    row.querySelector("span").textContent = label;
+    const minus = row.querySelector("button");
+    const plus = row.querySelector("button:last-child");
+    minus.dataset.action = side + "." + field + "-";
+    plus.dataset.action = side + "." + field + "+";
+    minus.setAttribute("aria-label", title + " · " + label + " · уменьшить");
+    plus.setAttribute("aria-label", title + " · " + label + " · увеличить");
+    counters.push({ side, field, value: row.querySelector("b"), minus });
+    panel.append(row);
+  }
+}
+
 function tick() {
   const running = Boolean(state.deadlineMs);
   const elapsed = running ? performance.now() - received : 0;
@@ -61,6 +80,7 @@ function tick() {
   timer.textContent = running ? "Пауза" : "Старт";
   timer.dataset.action = running ? "pause" : "start";
   timer.disabled = !seconds || pending || !connected;
+  find('[data-action="time-"]').disabled = !seconds || pending || !connected;
 }
 
 function controls() {
@@ -70,6 +90,11 @@ function controls() {
     const action = button.dataset.action;
     button.disabled = pending || !connected ||
       (action === "red-" && !state.redScore) || (action === "blue-" && !state.blueScore);
+  }
+  for (const { side, field, value, minus } of counters) {
+    const count = state[side + "Counters"][field];
+    value.textContent = count;
+    minus.disabled = !count || pending || !connected;
   }
   tick();
 }
@@ -85,7 +110,7 @@ function render(next) {
   for (const field of ["red", "redScore", "blue", "blueScore"]) {
     find("#" + field).textContent = state[field];
   }
-  for (const el of document.querySelectorAll(".controls, #timer, [data-action=finish]")) {
+  for (const el of document.querySelectorAll(".controls, .stepper button, #timer, [data-action=finish]")) {
     el.hidden = !key || state.finished;
   }
   controls();

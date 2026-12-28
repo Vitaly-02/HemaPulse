@@ -29,6 +29,16 @@
       <nav hidden><a id="share" target="_blank" rel="noopener">Открыть табло ↗</a>
       <a href="/web/bout.html">Новый бой</a></nav>
     </div>
+    <template id="counter">
+      <div class="counter">
+        <span></span>
+        <div class="stepper">
+          <button hidden>−</button>
+          <b></b>
+          <button hidden>+</button>
+        </div>
+      </div>
+    </template>
     <div class="scoreboard">
       <section class="red">
         <small>Красная сторона</small>
@@ -42,6 +52,10 @@
       <div class="clock">
         <span id="status"></span>
         <time></time>
+        <div class="controls adjust" hidden>
+          <button data-action="time-" aria-label="Убавить 5 секунд">−5 с</button>
+          <button data-action="time+" aria-label="Добавить 5 секунд">+5 с</button>
+        </div>
         <button id="timer" hidden>Старт</button>
       </div>
       <section class="blue">

@@ -133,3 +133,92 @@ func TestFailedWriteDoesNotPublish(t *testing.T) {
 	default:
 	}
 }
+
+func TestAdjustClock(t *testing.T) {
+	now := time.Unix(100, 0)
+	s, _ := New(Setup{"А", "Б", 10})
+	for _, step := range []struct {
+		ms                  int
+		action              string
+		remaining, deadline int64
+	}{
+		{0, "time+", 15000, 0},
+		{0, "start", 15000, 115000},
+		{1250, "time-", 8750, 110000},
+		{1500, "time+", 13500, 115000},
+		{2000, "pause", 13000, 0},
+		{3000, "time-", 8000, 0},
+		{4000, "start", 8000, 112000},
+		{9000, "time-", 0, 0},
+		{9500, "time+", 5000, 0},
+		{10000, "start", 5000, 115000},
+		{16000, "time+", 5000, 0},
+	} {
+		next, err := s.Apply(Command{s.Version, step.action}, now.Add(time.Duration(step.ms)*time.Millisecond))
+		if err != nil || next.Remaining != step.remaining || next.Deadline != step.deadline || next.Finished {
+			t.Fatalf("%+v => %+v %v", step, next, err)
+		}
+		s = next
+	}
+}
+
+func TestIndependentCounters(t *testing.T) {
+	initial, _ := New(Setup{"А", "Б", 60})
+	for _, side := range []string{"red", "blue"} {
+		for _, field := range []string{"yellow", "red", "protests"} {
+			name := side + "." + field
+			s := initial
+			for _, sign := range []string{"+", "+", "-", "-"} {
+				next, err := s.Apply(Command{s.Version, name + sign}, time.Now())
+				if err != nil {
+					t.Fatal(name, err)
+				}
+				expected := s
+				if sign == "+" {
+					*expected.counter(name)++
+				} else {
+					*expected.counter(name)--
+				}
+				expected.Version++
+				if next != expected {
+					t.Fatal(name, next)
+				}
+				s = next
+			}
+			if next, err := s.Apply(Command{s.Version, name + "-"}, time.Now()); err == nil || next != s {
+				t.Fatal(name, next)
+			}
+		}
+	}
+}
+
+func TestCountersSavedWithResult(t *testing.T) {
+	dir := t.TempDir()
+	store, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, key, state, err := store.Create(Setup{"А", "Б", 90})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"time-", "red.yellow+", "red.yellow+", "red.red+", "blue.protests+", "finish"} {
+		state, err = store.Update(id, key, Command{state.Version, action})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	reopened, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, _, err := reopened.Read(id)
+	if err != nil || saved != state || saved.RedCounters != (Counters{Yellow: 2, Red: 1}) || saved.BlueCounters != (Counters{Protests: 1}) || saved.Remaining != 85000 || saved.RedScore != 0 || saved.BlueScore != 0 {
+		t.Fatal(saved, err)
+	}
+	for _, action := range []string{"time+", "blue.protests-", "red.red-"} {
+		if _, err := reopened.Update(id, key, Command{saved.Version, action}); !errors.Is(err, ErrFinished) {
+			t.Fatal(action, err)
+		}
+	}
+}

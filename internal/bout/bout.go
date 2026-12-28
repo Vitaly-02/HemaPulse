@@ -19,7 +19,16 @@ type Setup struct {
 	Seconds int    `json:"seconds"`
 }
 
+type Counters struct {
+	Yellow   int `json:"yellow"`
+	Red      int `json:"red"`
+	Protests int `json:"protests"`
+}
+
 type State struct {
+	RedCounters  Counters `json:"redCounters"`
+	BlueCounters Counters `json:"blueCounters"`
+
 	Setup
 	RedScore  int   `json:"redScore"`
 	BlueScore int   `json:"blueScore"`
@@ -66,17 +75,22 @@ func (s State) Apply(c Command, now time.Time) (State, error) {
 	}
 	next := s.Snapshot(now)
 	switch c.Action {
-	case "red+", "red-", "blue+", "blue-":
-		points := &next.RedScore
-		if strings.HasPrefix(c.Action, "blue") {
-			points = &next.BlueScore
-		}
-		if strings.HasSuffix(c.Action, "+") {
-			*points++
-		} else if *points > 0 {
-			*points--
+	case "time+", "time-":
+		const step = 5000
+		if c.Action == "time+" {
+			next.Remaining += step
 		} else {
-			return s, errors.New("Счёт уже равен нулю.")
+			if next.Remaining == 0 {
+				return s, errors.New("Время уже истекло.")
+			}
+			next.Remaining = max(0, next.Remaining-step)
+		}
+		if next.Deadline != 0 {
+			if next.Remaining == 0 {
+				next.Deadline = 0
+			} else {
+				next.Deadline = now.UnixMilli() + next.Remaining
+			}
 		}
 	case "start":
 		if next.Remaining == 0 || next.Deadline != 0 {
@@ -92,8 +106,45 @@ func (s State) Apply(c Command, now time.Time) (State, error) {
 		next.Deadline = 0
 		next.Finished = true
 	default:
-		return s, errors.New("Неизвестная команда.")
+		if len(c.Action) < 2 {
+			return s, errors.New("Неизвестная команда.")
+		}
+		field, sign := c.Action[:len(c.Action)-1], c.Action[len(c.Action)-1]
+		count := next.counter(field)
+		if count == nil || (sign != '+' && sign != '-') {
+			return s, errors.New("Неизвестная команда.")
+		}
+		if sign == '+' {
+			*count++
+		} else if *count > 0 {
+			*count--
+		} else {
+			return s, errors.New("Значение уже равно нулю.")
+		}
 	}
 	next.Version++
 	return next, nil
+}
+
+func (s *State) counter(field string) *int {
+	switch field {
+	case "red":
+		return &s.RedScore
+	case "blue":
+		return &s.BlueScore
+	case "red.yellow":
+		return &s.RedCounters.Yellow
+	case "red.red":
+		return &s.RedCounters.Red
+	case "red.protests":
+		return &s.RedCounters.Protests
+	case "blue.yellow":
+		return &s.BlueCounters.Yellow
+	case "blue.red":
+		return &s.BlueCounters.Red
+	case "blue.protests":
+		return &s.BlueCounters.Protests
+	default:
+		return nil
+	}
 }
