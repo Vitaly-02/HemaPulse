@@ -17,7 +17,8 @@ let lostAccess = false;
 let key;
 let state;
 let received;
-let pending = false;
+let pending = null;
+const resend = find("#resend");
 let connected = false;
 
 function message(text) {
@@ -26,7 +27,7 @@ function message(text) {
 }
 
 async function request(path, options = {}) {
-  const response = await fetch(path, { ...options, signal: AbortSignal.timeout(14000) });
+  const response = await fetch(path, { signal: AbortSignal.timeout(14000), ...options });
   const body = await response.json();
   if (!response.ok) {
     const error = new Error(body.error);
@@ -95,8 +96,10 @@ function tick() {
 }
 
 function controls() {
+  resend.hidden = !pending?.uncertain || !key;
+  resend.disabled = !connected;
   find("#connection").textContent = !connected ? "Связь потеряна · восстановление…" :
-    pending ? "Сохранение…" : "Синхронизировано";
+    pending?.uncertain ? "Нужно проверить счёт" : pending ? "Сохранение…" : "Синхронизировано";
   for (const button of document.querySelectorAll("[data-action]")) {
     const action = button.dataset.action;
     button.disabled = pending || !connected ||
@@ -113,6 +116,18 @@ function controls() {
 function render(next) {
   if (state && next.version < state.version) return;
   if (state && next.version === state.version && next.deadlineMs && state.deadlineMs === 0) return;
+  // Either POST or the live feed can acknowledge the same committed operation.
+  if (pending && next.version > pending.version) {
+    const ours = next.commandId === pending.commandId && next.version === pending.version + 1;
+    pending = null;
+    if (ours) {
+      delete alertBox.dataset.checkScore;
+      message("");
+    } else {
+      alertBox.dataset.checkScore = "1";
+      message("Протокол изменился на другом пульте. Сверьте результат перед продолжением.");
+    }
+  }
   connected = true;
   state = next;
   received = performance.now();
@@ -139,8 +154,24 @@ find("#board").addEventListener("click", async event => {
   if (action === "finish" && !confirm("Завершить бой со счётом " +
     state.redScore + " : " + state.blueScore + "? Результат будет зафиксирован.")) return;
   const assigned = stationNumber;
-  const body = JSON.stringify({ action, version: state.version, inputMs: live.inputTime(), number: station ? assigned : undefined });
-  pending = true;
+  const nonce = new Uint8Array(16);
+  crypto.getRandomValues(nonce);
+  const commandId = Array.from(nonce, n => n.toString(16).padStart(2, "0")).join("");
+  const input = {
+    action, commandId, version: state.version, inputMs: live.inputTime(),
+    number: station ? assigned : undefined,
+  };
+  await transmit({ commandId, version: state.version, assigned, body: JSON.stringify(input) });
+});
+
+resend.addEventListener("click", () => {
+  if (pending?.uncertain && connected && key && state?.version === pending.version &&
+      stationNumber === pending.assigned) transmit(pending);
+});
+
+async function transmit(command) {
+  command.uncertain = false;
+  pending = command;
   delete alertBox.dataset.checkScore;
   message("");
   controls();
@@ -148,32 +179,46 @@ find("#board").addEventListener("click", async event => {
     const reply = await request((station ? stationURL : url) + "/commands", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-      body,
+      body: command.body,
+      signal: AbortSignal.timeout(4500),
     });
-    if (!station || assigned === stationNumber) render(reply);
+    if (pending !== command) return; // A stream frame may already have released the desk.
+    if (reply.version <= command.version) {
+      throw new Error("Сервер не подтвердил новую версию протокола.");
+    }
+    render(reply);
   } catch (error) {
+    if (pending !== command) return;
     alertBox.dataset.checkScore = "1";
-    message(error.status ? error.message : "Ответ не получен. Проверьте счёт перед следующим действием.");
-    if (station && error.status === 403) {
+    if (error.status && error.status < 500) {
+      pending = null;
+      message(error.status === 409
+        ? "Счёт уже изменился или назначен другой бой. Проверьте протокол перед продолжением."
+        : error.message);
+    } else {
+      command.uncertain = true;
+      message("Команда не подтверждена. Сверьте счёт. Повторить можно только эту же команду.");
+    }
+    if (error.status === 403) {
       lostAccess = true;
       key = null;
       message("Доступ к пульту отозван. Запросите у организатора новую ссылку.");
       render(state);
-    } else {
-      try {
-        if (station) {
-          const latest = await request(stationURL);
-          if (stationNumber === assigned) displayRing(latest);
-        } else render(await request(url));
-      } catch {
-        connected = false;
-      }
+      return;
+    }
+    const before = state;
+    try {
+      const latest = await request(station ? stationURL : url);
+      if (before !== state) return;
+      if (station) displayRing(latest);
+      else render(latest);
+    } catch {
+      if (state === before) connected = false;
     }
   } finally {
-    pending = false;
-    controls();
+    if (state) controls();
   }
-});
+}
 
 function displayRing(display) {
   const title = display.title + " · Ристалище №" + display.ring;
@@ -183,6 +228,8 @@ function displayRing(display) {
   find("#waiting").hidden = Boolean(display.state);
   if (stationNumber !== display.number) {
     stationNumber = display.number;
+    pending = null;
+    resend.hidden = true;
     delete alertBox.dataset.checkScore;
     state = null; // Protocol versions restart at one when the next pair is called.
   }

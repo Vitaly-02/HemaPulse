@@ -145,6 +145,7 @@ func (s *Store) ReviewScore(id, key string, number int, edit ScoreEdit) (Review,
 	next.State.Version++
 	next.State.Revisions++
 	next.State.InputAt = 0
+	next.State.CommandID = ""
 	next.Last = Command{}
 	change := Correction{At: time.Now().UTC(), Version: next.State.Version, Official: edit.Official, Reason: edit.Reason,
 		Before: [2]int{state.RedScore, state.BlueScore}, After: [2]int{*edit.Red, *edit.Blue}}

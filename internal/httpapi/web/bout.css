@@ -95,3 +95,4 @@ button:disabled { opacity: .5; cursor: default }
 .signal { display: flex; flex-wrap: wrap; gap: 4px 16px; font-variant-numeric: tabular-nums }
 #latency { font-size: 13px; align-self: center }
 .audience #latency { color: #b6c8e0 }
+#resend { width: auto; margin: 0; background: #8e4519 }

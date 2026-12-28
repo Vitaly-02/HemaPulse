@@ -16,3 +16,5 @@ jobs:
       - run: go build ./cmd/api
       - run: for file in internal/httpapi/web/*.js; do node --check "$file" || exit 1; done
       - run: node tests/live.cjs
+      - name: Проверить пульт и табло в Chrome
+        run: HEMAPULSE_BROWSER=google-chrome go test -count=1 -run '^TestBrowserScoreboard$' -v ./internal/httpapi

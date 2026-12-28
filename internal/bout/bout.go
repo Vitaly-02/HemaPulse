@@ -27,6 +27,7 @@ type Counters struct {
 }
 
 type State struct {
+	CommandID    string   `json:"commandId,omitempty"`
 	InputAt      int64    `json:"inputMs,omitempty"`
 	Revisions    int      `json:"revisions,omitempty"`
 	RedCounters  Counters `json:"redCounters"`
@@ -42,6 +43,7 @@ type State struct {
 }
 
 type Command struct {
+	ID      string `json:"commandId,omitempty"`
 	InputAt int64  `json:"inputMs,omitempty"`
 	Version int    `json:"version"`
 	Action  string `json:"action"`
@@ -71,6 +73,9 @@ func (s State) Snapshot(now time.Time) State {
 }
 
 func (s State) Apply(c Command, now time.Time) (State, error) {
+	if c.ID != "" && !validID.MatchString(c.ID) {
+		return s, errors.New("Проверьте идентификатор команды.")
+	}
 	if c.Version != s.Version {
 		return s, ErrConflict
 	}
@@ -130,6 +135,7 @@ func (s State) Apply(c Command, now time.Time) (State, error) {
 		}
 	}
 	// Timing is optional telemetry only. The client cannot change the official clock.
+	next.CommandID = c.ID
 	next.InputAt = 0
 	if c.InputAt > 0 && c.InputAt <= now.UnixMilli()+250 && c.InputAt >= now.UnixMilli()-30000 {
 		next.InputAt = c.InputAt

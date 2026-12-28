@@ -3,6 +3,7 @@ package bout
 import (
 	"errors"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -262,5 +263,89 @@ func TestInputTimingIsOptionalAndDoesNotControlTimerOrRetries(t *testing.T) {
 	retry, err := store.Update(id, key, command)
 	if err != nil || retry != saved || retry.RedScore != 1 {
 		t.Fatal(retry, err)
+	}
+}
+
+func TestOneAcknowledgementPerCommandIdentity(t *testing.T) {
+	dir := t.TempDir()
+	store, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, key, _, err := store.Create(Setup{Red: "А", Blue: "Б", Seconds: 90})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := Command{Version: 1, Action: "red+", ID: strings.Repeat("a", 32)}
+	invalid := original
+	invalid.ID = "wrong"
+	if _, err = store.Update(id, key, invalid); err == nil {
+		t.Fatal("invalid id")
+	}
+	first, err := store.Update(id, key, original)
+	if err != nil || first.CommandID != original.ID || first.RedScore != 1 {
+		t.Fatal(first, err)
+	}
+	restarted, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeated, err := restarted.Update(id, key, original)
+	if err != nil || repeated != first {
+		t.Fatal(repeated, err)
+	}
+	other := original
+	other.ID = strings.Repeat("b", 32)
+	for _, cmd := range []Command{other, {Version: 1, Action: "red+"}, {Version: 1, Action: "blue+", ID: original.ID}} {
+		if _, err = restarted.Update(id, key, cmd); !errors.Is(err, ErrConflict) {
+			t.Fatal(cmd, err)
+		}
+	}
+	other.Version = first.Version
+	next, err := restarted.Update(id, key, other)
+	if err != nil || next.RedScore != 2 || next.CommandID != other.ID {
+		t.Fatal(next, err)
+	}
+	if _, err = restarted.Update(id, key, original); !errors.Is(err, ErrConflict) {
+		t.Fatal("delayed command", err)
+	}
+}
+
+func TestTwoConsolesSameActionSameRevision(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, key, _, err := store.Create(Setup{Red: "А", Blue: "Б", Seconds: 120})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ok, stale int
+	type result struct {
+		State
+		err error
+		id  string
+	}
+	completed := make(chan result, 16)
+	for i := 0; i < 16; i++ {
+		uid := newID()
+		go func() {
+			state, err := store.Update(id, key, Command{Action: "blue+", Version: 1, ID: uid})
+			completed <- result{state, err, uid}
+		}()
+	}
+	for range 16 {
+		r := <-completed
+		switch {
+		case r.err == nil && r.CommandID == r.id && r.BlueScore == 1:
+			ok++
+		case errors.Is(r.err, ErrConflict):
+			stale++
+		default:
+			t.Fatal(r)
+		}
+	}
+	if ok != 1 || stale != 15 {
+		t.Fatal(ok, stale)
 	}
 }

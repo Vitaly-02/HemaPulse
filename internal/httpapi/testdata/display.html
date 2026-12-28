@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>HemaPulse · проверка пульта и зрительского табло</title>
+<style>iframe {width:48vw;height:820px}</style>
+<iframe id="operator"></iframe><iframe id="viewer"></iframe>
+<script>
+const operator = document.getElementById("operator");
+const viewer = document.getElementById("viewer");
+const waitFor = async (label, condition, limit = 6000) => {
+  const end = performance.now() + limit;
+  while (!condition()) {
+    if (performance.now() > end) throw new Error(label);
+    await new Promise(resolve => setTimeout(resolve, 16));
+  }
+};
+const select = (frame, selector) => frame.contentDocument?.querySelector(selector);
+const ready = frame => Boolean(select(frame, "#board") && !select(frame, "#board").hidden);
+const button = () => select(operator, '[data-action="red+"]');
+const points = frame => select(frame, "#redScore")?.textContent;
+const send = (url, body) => fetch(url, {method: "POST", body});
+async function run() {
+  const created = await send("/api/v1/bouts", JSON.stringify({red:"А", blue:"Б", seconds:90}));
+  const { id, key } = await created.json();
+  if (!id || !key) throw Error("setup");
+  localStorage.setItem("hemapulse.bout." + id, key);
+  operator.src = "/web/bout.html?id=" + id + "&edit=1";
+  viewer.src = "/web/bout.html?id=" + id;
+  await waitFor("SSE connection", () => ready(operator) && ready(viewer) &&
+    [operator, viewer].every(frame => select(frame, "#live").textContent.includes("эфире")));
+  if (button().disabled || button().closest("[hidden]")) throw Error("desk locked");
+  if (!select(viewer, '[data-action="red+"]').closest("[hidden]")) throw Error("viewer can edit");
+
+  const before = performance.now();
+  button().click();
+  await waitFor("desk waited for blocked POST", () => !button().disabled && points(operator) === "1" &&
+    points(viewer) === "1", 3500);
+  const latency = performance.now() - before;
+  button().click();
+  await waitFor("second press", () => points(viewer) === "2" && !button().disabled);
+  await send("/_release");
+  await new Promise(resolve => setTimeout(resolve, 120));
+  await waitFor("stale response changed the score", () => points(operator) === "2");
+
+  button().click();
+  await waitFor("missing resend control", () => !select(operator, "#resend").hidden);
+  select(operator, "#resend").click();
+  await waitFor("retry", () => points(viewer) === "3" && points(operator) === "3" && !button().disabled);
+
+  viewer.contentWindow.dispatchEvent(new Event("offline"));
+  await waitFor("no offline indication", () => select(viewer, "#live").textContent.includes("потеряна"));
+  viewer.contentWindow.dispatchEvent(new Event("online"));
+  await waitFor("no recovery", () => select(viewer, "#live").textContent.includes("эфире") && points(viewer) === "3");
+  return "OK two Chrome panels, delayed POST, retry and reconnect; first update observed in " + latency.toFixed(1) + " ms";
+}
+run().catch(error => "FAILED " + error.message).then(value => send("/_result", value));
+</script>
+</html>

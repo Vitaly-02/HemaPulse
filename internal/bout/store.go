@@ -142,7 +142,9 @@ func (s *Store) Update(id, key string, c Command) (State, error) {
 // The caller has verified the protocol key or the current station assignment.
 func (s *Store) applyLocked(id string, f *fight, c Command) (State, error) {
 	// The same action against the same revision can only be committed once.
-	if c.Action == f.data.Last.Action && c.Version == f.data.Last.Version && c.Version > 0 {
+	// Timing can change across retries. A different console may legitimately
+	// submit the same action, but it must see a conflict instead of a false ACK.
+	if c.ID == f.data.Last.ID && c.Action == f.data.Last.Action && c.Version == f.data.Last.Version && c.Version > 0 {
 		return f.data.State.Snapshot(time.Now()), nil
 	}
 	next, err := f.data.State.Apply(c, time.Now())
