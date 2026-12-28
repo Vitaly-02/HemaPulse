@@ -29,3 +29,32 @@ b { display: block; font-size: 30px }
   .stats { font-size: 12px }
 }
 header a { color: #59e4bc; font-weight: 600 }
+textarea { font: inherit; color: inherit; display: block; width: 100%; margin-top: 6px; border: 1px solid #c5d0da; border-radius: 8px; padding: 12px; resize: vertical }
+#roster-note { margin-bottom: 4px; font-size: 14px }
+#launch { padding: 18px 0 0; border: 0 }
+#launch h3 { margin-bottom: 14px }
+#pools div { overflow-wrap: anywhere }
+#recent a, .event a { color: #07695e; font-weight: 600 }
+.event h1 { overflow-wrap: anywhere }
+.event .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) }
+.actions, .match { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; margin: 18px 0 }
+.event button { width: auto; margin: 0; padding: 10px 14px }
+.event section { padding: clamp(14px, 2vw, 24px) }
+.event h3 { margin-top: 20px; font-size: 16px; color: #53647b }
+.event label { display: block; margin-top: 18px }
+.event p { overflow-wrap: anywhere }
+.match { padding: 14px 0; border-top: 1px solid #dfe5eb; margin: 0; gap: 8px }
+.match div { flex: 1; min-width: 100px; overflow-wrap: anywhere }
+.match span { display: block; font-weight: 600 }
+.match span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ad263d; margin-right: 7px }
+.match span + span::before { background: #154e9c }
+.match strong { text-align: center; font-size: 18px }
+.match small { display: block; font-weight: 400; font-size: 13px; color: #53647b }
+.scroll { overflow-x: auto }
+.event table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums }
+.event td, .event th { text-align: center; white-space: nowrap; padding: 10px 6px; border-bottom: 1px solid #dfe5eb }
+.event tr > :nth-child(2) { text-align: left; min-width: 115px; white-space: normal; overflow-wrap: anywhere }
+.event th { background: #e6f7f3; color: #07564e }
+@media (max-width: 890px) { .event .layout { grid-template-columns: 1fr } }
+.event tr.qualified { background: #e6f7f3 }
+.event tr.tied { background: #fff0cc }

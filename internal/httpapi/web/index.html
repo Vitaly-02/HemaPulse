@@ -12,9 +12,13 @@
 <main class="wrap">
 <h1>План турнира</h1>
 <p>Клубный шаблон · Одна номинация с общим зачётом</p>
+<p id="recent" hidden><a></a></p>
 <div class="layout">
 <form id="settings">
 <label>Участники<input name="participants" type="number" min="4" max="119" value="12" required></label>
+<label>Список бойцов
+<textarea id="roster" rows="6" placeholder="По одному имени на строку"></textarea></label>
+<p id="roster-note">Вставьте список в порядке посева. Число участников обновится автоматически.</p>
 <details>
 <summary>Расширенные настройки</summary>
 <label>Система<select name="format">
@@ -50,8 +54,15 @@
 </div>
 <p id="note"></p>
 <h3>Распределение по пулам</h3>
-<p>Числа обозначают позиции в исходном списке.</p>
+<p id="seed-help"></p>
 <div id="pools"></div>
+<form id="launch">
+<h3>Провести групповой этап</h3>
+<label>Название турнира<input name="title" maxlength="100" required placeholder="Клубная сабля"></label>
+<label>Время боя в секундах<input name="seconds" type="number" min="1" max="3600" value="120" required></label>
+<p>После создания состав и посев фиксируются. Список бойцов и результаты видны по ссылке на турнир.</p>
+<button>Создать турнир и расписание</button>
+</form>
 </div>
 </section>
 </div>

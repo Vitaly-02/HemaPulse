@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>HemaPulse · Пулы</title>
+  <link rel="stylesheet" href="/web/style.css">
+  <script defer src="/web/event.js"></script>
+</head>
+<body>
+<header><div class="wrap"><strong>Hema<span>Pulse</span></strong><a href="/">План турнира</a></div></header>
+<main class="wrap event">
+  <h1>Групповой этап</h1>
+  <p role="alert" hidden></p>
+  <div id="schedule" hidden>
+    <div class="actions">
+      <span id="progress"></span>
+      <a id="public" hidden target="_blank" rel="noopener">Открыть для зрителей ↗</a>
+      <button id="refresh">Обновить</button>
+    </div>
+    <div class="layout">
+      <section>
+        <h2>Расписание</h2>
+        <label>Пул<select id="pool"></select></label>
+        <p id="participants"></p>
+        <div id="matches"></div>
+      </section>
+      <section>
+        <h2>Общий зачёт</h2>
+        <p id="summary"></p>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Место</th><th>Боец</th><th>Бои</th><th>Победы</th><th>Ничьи</th><th>Баллы</th><th>Разница</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p>Порядок по доле побед, затем по разнице баллов и набранным баллам. При полном равенстве бойцы делят место.</p>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

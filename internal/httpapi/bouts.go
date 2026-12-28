@@ -15,7 +15,7 @@ import (
 )
 
 func decode(w http.ResponseWriter, r *http.Request, target any) bool {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<10))
 	if err != nil || json.Unmarshal(data, target) != nil {
 		respond(w, 400, map[string]string{"error": "Проверьте формат запроса."})
 		return false

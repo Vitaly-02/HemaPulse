@@ -4,6 +4,30 @@ const result = document.querySelector("#result");
 const error = document.querySelector("[role=alert]");
 const manual = document.querySelector("#manual");
 let revision = 0;
+const roster = document.querySelector("#roster");
+const launch = document.querySelector("#launch");
+let approved;
+const recent = document.querySelector("#recent");
+try {
+  const lastID = localStorage.getItem("hemapulse.latest");
+  if (lastID) {
+    recent.hidden = false;
+    recent.querySelector("a").href = "/web/event.html?id=" + encodeURIComponent(lastID) + "&edit=1";
+    recent.querySelector("a").textContent = "Вернуться к последнему турниру →";
+  }
+} catch {
+  document.querySelector("#roster-note").textContent = "Для создания турнира разрешите хранение данных в браузере.";
+}
+
+function names() {
+  return roster.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+}
+
+roster.addEventListener("input", () => {
+  const count = names().length;
+  fields.participants.readOnly = count > 0;
+  if (count) fields.participants.value = count;
+});
 
 function updateFields() {
   const round = fields.format.value === "round" ||
@@ -15,12 +39,19 @@ function updateFields() {
   fields.value.max = percent ? 100 : 119;
   manual.querySelector("span").textContent = percent
     ? "Процент выхода (округление вверх)" : "Количество мест";
+  approved = null;
   revision++;
   result.hidden = true;
   error.hidden = true;
 }
 
-function render(plan) {
+function render(plan, settings) {
+  const list = names();
+  approved = { settings, names: list };
+  launch.hidden = !list.length;
+  document.querySelector("#seed-help").textContent = list.length
+    ? "Проверьте состав перед созданием турнира."
+    : "Числа обозначают позиции посева. Чтобы провести бои, вставьте список участников и повторите расчёт.";
   const round = plan.format === "round";
   document.querySelector("#format").textContent = round ? "Круговая система" : "Пулы и плей-офф";
   document.querySelector("#fights").textContent = plan.poolFights;
@@ -36,13 +67,14 @@ function render(plan) {
     const row = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = "Пул " + (index + 1);
-    row.append(title, seeds.join("   ·   "));
+    row.append(title, seeds.map(seed => list[seed - 1] || seed).join("   ·   "));
     pools.append(row);
   });
   result.hidden = false;
 }
 
 async function calculate() {
+  fields.participants.readOnly = names().length > 0;
   updateFields();
   if (!form.reportValidity()) return;
   const current = revision;
@@ -60,7 +92,7 @@ async function calculate() {
     const data = await response.json();
     if (revision !== current) return;
     if (response.ok) {
-      render(data);
+      render(data, settings);
       return;
     }
     error.textContent = data.error;
@@ -78,3 +110,37 @@ form.addEventListener("submit", event => {
 });
 form.addEventListener("reset", () => queueMicrotask(calculate));
 calculate();
+
+launch.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!approved) return;
+  const submit = launch.querySelector("button");
+  const input = Object.fromEntries(new FormData(launch));
+  input.seconds = Number(input.seconds);
+  submit.disabled = true;
+  error.hidden = true;
+  try {
+    // Fail before submitting the roster if the browser blocks storage.
+    localStorage.setItem("hemapulse.storage-check", "ok");
+    localStorage.removeItem("hemapulse.storage-check");
+    const response = await fetch("/api/v1/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...approved, ...input }),
+    });
+    const data = await response.json();
+    if (response.ok) {
+      localStorage.setItem("hemapulse.event." + data.id, data.key);
+      localStorage.setItem("hemapulse.latest", data.id);
+      location.assign("/web/event.html?id=" + data.id + "&edit=1");
+      return;
+    }
+    error.textContent = data.error;
+  } catch {
+    error.textContent = "Проверьте связь с сервером и доступ к хранилищу браузера.";
+  } finally {
+    submit.disabled = false;
+  }
+  error.hidden = false;
+  error.scrollIntoView({ block: "nearest" });
+});

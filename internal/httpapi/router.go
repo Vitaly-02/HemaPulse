@@ -15,6 +15,7 @@ var assets embed.FS
 func Router(store *bout.Store) http.Handler {
 	mux := http.NewServeMux()
 	registerBouts(mux, store)
+	registerEvents(mux, store)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]string{"status": "ok"})
 	})

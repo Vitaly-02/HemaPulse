@@ -34,6 +34,7 @@ type fight struct {
 type Store struct {
 	dir    string
 	fights sync.Map
+	events sync.Map
 }
 
 func Open(dir string) (*Store, error) {
@@ -43,7 +44,7 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir}, nil
 }
 
-func (s *Store) save(id string, data record) error {
+func (s *Store) save(id string, data any) error {
 	f, err := os.CreateTemp(s.dir, ".bout-*")
 	if err != nil {
 		return err
@@ -64,19 +65,32 @@ func (s *Store) save(id string, data record) error {
 }
 
 func (s *Store) Create(input Setup) (string, string, State, error) {
-	state, err := New(input)
+	key := rand.Text()
+	id, state, err := s.createFight(input, sha256.Sum256([]byte(key)))
 	if err != nil {
 		return "", "", State{}, err
 	}
+	return id, key, state, nil
+}
+
+func newID() string {
 	var raw [16]byte
 	rand.Read(raw[:])
-	id, key := hex.EncodeToString(raw[:]), rand.Text()
-	data := record{State: state, KeyHash: sha256.Sum256([]byte(key))}
+	return hex.EncodeToString(raw[:])
+}
+
+func (s *Store) createFight(input Setup, hash [32]byte) (string, State, error) {
+	state, err := New(input)
+	if err != nil {
+		return "", State{}, err
+	}
+	id := newID()
+	data := record{State: state, KeyHash: hash}
 	if err = s.save(id, data); err != nil {
-		return "", "", State{}, fmt.Errorf("%w: %v", ErrStorage, err)
+		return "", State{}, fmt.Errorf("%w: %v", ErrStorage, err)
 	}
 	s.fights.LoadOrStore(id, &fight{data: data, changed: make(chan struct{})})
-	return id, key, state, nil
+	return id, state, nil
 }
 
 func (s *Store) lookup(id string) (*fight, error) {

@@ -166,7 +166,14 @@ if (!id) {
   setup.hidden = false;
 } else {
   if (params.has("edit")) {
-    key = localStorage.getItem(keyName);
+    const eventID = params.get("event");
+    if (eventID) {
+      key = localStorage.getItem("hemapulse.event." + eventID);
+      find("#back").textContent = "К расписанию";
+      find("#back").href = "/web/event.html?id=" + encodeURIComponent(eventID) + "&edit=1" + location.hash;
+    } else {
+      key = localStorage.getItem(keyName);
+    }
     if (!key) message("Ключ секретаря отсутствует в этом браузере. Открыто зрительское табло.");
   }
   find("#share").href = "?id=" + encodeURIComponent(id);
