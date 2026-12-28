@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/web/style.css">
   <script defer src="/web/playoff.js"></script>
   <script defer src="/web/event.js"></script>
+  <script defer src="/web/correction.js"></script>
 </head>
 <body>
 <header><div class="wrap"><strong>Hema<span>Pulse</span></strong><a href="/">План турнира</a></div></header>
@@ -67,6 +68,31 @@
       </section>
     </div>
   </div>
+  <dialog id="correction" aria-labelledby="edit-title">
+    <form id="correction-form">
+      <h2 id="edit-title"></h2>
+      <p>Исправление итогового счёта</p>
+      <fieldset id="edit-fields">
+        <div class="score-fields">
+          <label><span id="edit-red"></span><input name="red" type="number" min="0" max="9999" step="1" required></label>
+          <label><span id="edit-blue"></span><input name="blue" type="number" min="0" max="9999" step="1" required></label>
+        </div>
+        <label>Судья<input name="official" required maxlength="80" autocomplete="off"></label>
+        <label>Причина исправления<textarea name="reason" required rows="2" maxlength="300"></textarea></label>
+      </fieldset>
+      <ul id="impact"></ul>
+      <p role="status" id="edit-status"></p>
+      <div class="actions">
+        <button id="review-score">Проверить последствия</button>
+        <button type="button" id="cancel-edit">Закрыть</button>
+      </div>
+      <button type="button" id="withdraw-draw" hidden>Отозвать посев</button>
+      <details id="journal" hidden>
+        <summary>История исправлений</summary>
+        <ol id="changes"></ol>
+      </details>
+    </form>
+  </dialog>
 </main>
 </body>
 </html>

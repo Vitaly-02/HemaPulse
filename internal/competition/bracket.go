@@ -9,6 +9,7 @@ import (
 
 // Seeds reference the original roster, ordered by position in the playoff draw.
 type Approval struct {
+	Revision int    `json:"revision"`
 	Seeds    []int  `json:"seeds"`
 	Decision string `json:"decision"`
 }

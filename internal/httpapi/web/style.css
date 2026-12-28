@@ -73,3 +73,26 @@ textarea { font: inherit; color: inherit; display: block; width: 100%; margin-to
 #seed-order .reserve { background: #fff0cc }
 #seed-order button { background: #e6f7f3; color: #07564e; width: 44px; height: 44px; font-size: 20px; padding: 0 }
 .event .match span small { display: inline-block; color: #086c60; margin-left: 6px }
+
+.event .edit-score, #cancel-edit { background: white; border: 1px solid #b9c9d6; color: #155069 }
+#correction { width: min(94vw, 570px); max-height: 92dvh; padding: 0; border: 0; border-radius: 16px; color: inherit }
+#correction::backdrop { background: #102037aa }
+#correction form { padding: clamp(16px, 3vw, 26px) }
+#correction label { display: block; margin: 8px 0; overflow-wrap: anywhere }
+.score-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+#correction .score-fields label { display: flex; flex-direction: column; justify-content: space-between; min-width: 0 }
+.score-fields input { font-size: 24px; margin-bottom: 0 }
+#edit-red { color: #ac243e }
+#edit-blue { color: #164c98 }
+#impact, #changes { overflow-wrap: anywhere; padding-left: 22px }
+#impact:not(:empty) { background: #e6f7f3; padding: 12px 12px 12px 28px; border-radius: 8px }
+#edit-status { color: #8d3710; margin-bottom: 6px }
+#changes small { display: block; color: #526379; margin: 4px 0 }
+#changes li { margin-bottom: 14px }
+#withdraw-draw { background: #a12034 }
+
+#correction textarea { width: 100%; padding: 10px; font: inherit; color: inherit; border: 1px solid #c5d0da; border-radius: 8px; resize: vertical }
+#correction input, #correction textarea { display: block; margin-top: 6px }
+#correction button:disabled { opacity: .55; cursor: wait }
+#correction .actions { margin: 12px 0 }
+#edit-title { overflow-wrap: anywhere }

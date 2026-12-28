@@ -19,6 +19,7 @@ var ErrDenied = errors.New("Для управления нужен ключ се
 var validID = regexp.MustCompile("^[0-9a-f]{32}$")
 
 type record struct {
+	History []Correction `json:",omitempty"`
 	State   State
 	KeyHash [32]byte
 	Last    Command
@@ -143,12 +144,18 @@ func (s *Store) Update(id, key string, c Command) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	data := record{State: next, KeyHash: f.data.KeyHash, Last: c}
-	if err = s.save(id, data); err != nil {
+	data := f.data
+	data.State, data.Last = next, c
+	return s.commitFight(id, f, data)
+}
+
+// Caller holds the fight lock. Entries and their audit records are saved together.
+func (s *Store) commitFight(id string, f *fight, data record) (State, error) {
+	if err := s.save(id, data); err != nil {
 		return State{}, fmt.Errorf("%w: %v", ErrStorage, err)
 	}
 	f.data = data
 	close(f.changed)
 	f.changed = make(chan struct{})
-	return next, nil
+	return data.State, nil
 }

@@ -54,6 +54,9 @@ func (s *Store) ApprovePlayoff(id, key string, input competition.Approval) error
 	if err != nil {
 		return err
 	}
+	if view.Revision != input.Revision {
+		return ErrConflict
+	}
 	if view.Finished != view.Total {
 		return errors.New("Сначала завершите все бои в пулах.")
 	}
@@ -80,6 +83,7 @@ func (s *Store) readMatch(data *eventRecord, pair competition.Pair, number int) 
 		return Match{}, fmt.Errorf("%w: missing match %d: %v", ErrStorage, number, err)
 	}
 	m.RedScore, m.BlueScore, m.Finished = state.RedScore, state.BlueScore, state.Finished
+	m.Version, m.Revisions = state.Version, state.Revisions
 	return m, nil
 }
 

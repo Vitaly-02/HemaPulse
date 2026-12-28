@@ -71,6 +71,8 @@ function matchRow(match) {
   } else if (key && !match.finished) {
     const open = element("button", match.id ? "Продолжить" : "К бою");
     open.dataset.match = match.number;
+    open.dataset.red = match.red;
+    open.dataset.blue = match.blue;
     row.append(open);
   } else if (match.id) {
     const link = element("a", match.finished ? "Протокол" : "Табло");
@@ -80,6 +82,15 @@ function matchRow(match) {
     row.append(link);
   } else {
     row.append(element("small", "В очереди"));
+  }
+  if (match.revisions) row.append(element("small", "Исправлений: " + match.revisions));
+  if (key && match.finished) {
+    const edit = element("button", "Исправить счёт");
+    edit.setAttribute("aria-label", "Исправить счёт боя №" + match.number);
+    edit.type = "button";
+    edit.className = "edit-score";
+    edit.addEventListener("click", () => editScore(match));
+    row.append(edit);
   }
   return row;
 }
@@ -159,9 +170,7 @@ async function refresh() {
     message("Не удалось обновить результаты. Повторяем подключение…");
   } finally {
     loading = false;
-    if (!current?.results) {
-      timeout = setTimeout(refresh, 4000);
-    }
+    timeout = setTimeout(refresh, current?.results ? 15000 : 4000);
   }
 }
 
@@ -173,7 +182,8 @@ find("#schedule").addEventListener("click", async event => {
   try {
     const response = await fetch(url + "/matches/" + number, {
       method: "POST",
-      headers: { Authorization: "Bearer " + key },
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ red: Number(event.target.dataset.red), blue: Number(event.target.dataset.blue) }),
       signal: AbortSignal.timeout(10000),
     });
     const fight = await response.json();

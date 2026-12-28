@@ -27,6 +27,7 @@ type Counters struct {
 }
 
 type State struct {
+	Revisions    int      `json:"revisions,omitempty"`
 	RedCounters  Counters `json:"redCounters"`
 	BlueCounters Counters `json:"blueCounters"`
 

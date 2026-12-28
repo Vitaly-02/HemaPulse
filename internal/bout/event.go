@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
 	"sync"
 
 	"github.com/Vitaly-02/HemaPulse/internal/competition"
@@ -16,10 +15,11 @@ import (
 
 // The draw is immutable. Only opened matches have a separate fight record.
 type eventRecord struct {
-	Draw     *competition.Draw `json:",omitempty"`
-	Schedule competition.Schedule
-	KeyHash  [32]byte
-	Fights   map[int]string
+	Withdrawals int               `json:",omitempty"`
+	Draw        *competition.Draw `json:",omitempty"`
+	Schedule    competition.Schedule
+	KeyHash     [32]byte
+	Fights      map[int]string
 }
 
 type event struct {
@@ -28,6 +28,8 @@ type event struct {
 }
 
 type Match struct {
+	Version   int `json:"version,omitempty"`
+	Revisions int `json:"revisions,omitempty"`
 	competition.Pair
 	Number    int    `json:"number"`
 	ID        string `json:"id,omitempty"`
@@ -42,6 +44,7 @@ type Pool struct {
 }
 
 type EventView struct {
+	Revision  int                    `json:"revision"`
 	Playoff   *Playoff               `json:"playoff,omitempty"`
 	Results   []Place                `json:"results,omitempty"`
 	CutTie    bool                   `json:"cutTie"`
@@ -93,6 +96,12 @@ func (s *Store) eventByID(id string) (*event, error) {
 
 // Match numbers are one-based across all pools. Concurrent opens share a single protocol.
 func (s *Store) OpenMatch(id, key string, number int) (string, error) {
+	return s.OpenPair(id, key, number, nil)
+}
+
+// OpenPair checks the displayed opponents under the same lock as creating the protocol.
+// A judge may have changed a prior result since the secretary loaded the draw.
+func (s *Store) OpenPair(id, key string, number int, expected *competition.Pair) (string, error) {
 	e, err := s.eventByID(id)
 	if err != nil {
 		return "", err
@@ -103,12 +112,15 @@ func (s *Store) OpenMatch(id, key string, number int) (string, error) {
 	if sha256.Sum256([]byte(key)) != data.KeyHash {
 		return "", ErrDenied
 	}
-	if existing, ok := data.Fights[number]; ok {
-		return existing, nil
-	}
 	pair, err := s.matchPair(&data, number)
 	if err != nil {
 		return "", err
+	}
+	if expected != nil && (expected.Red != pair.Red || expected.Blue != pair.Blue) {
+		return "", ErrConflict
+	}
+	if existing, ok := data.Fights[number]; ok {
+		return existing, nil
 	}
 	names := data.Schedule.Names
 	setup := Setup{Red: names[pair.Red-1], Blue: names[pair.Blue-1], Seconds: data.Schedule.Seconds, Knockout: number > data.Schedule.Plan.PoolFights}
@@ -162,11 +174,7 @@ func (s *Store) Event(id string) (EventView, error) {
 
 func (s *Store) snapshot(data *eventRecord) (EventView, error) {
 	draw := data.Schedule
-	v := EventView{Title: draw.Title, Names: draw.Names, Seconds: draw.Seconds, Qualified: draw.Plan.Qualified, Total: draw.Plan.PoolFights}
-	v.Standings = make([]competition.Standing, len(draw.Names))
-	for i := range v.Standings {
-		v.Standings[i].Seed = i + 1
-	}
+	v := EventView{Revision: data.Withdrawals, Title: draw.Title, Names: draw.Names, Seconds: draw.Seconds, Qualified: draw.Plan.Qualified, Total: draw.Plan.PoolFights}
 	number := 0
 	for i, pairs := range draw.Pools {
 		pool := Pool{Seeds: draw.Plan.Seeds[i]}
@@ -176,16 +184,15 @@ func (s *Store) snapshot(data *eventRecord) (EventView, error) {
 			if err != nil {
 				return EventView{}, err
 			}
+			v.Revision += match.Revisions
 			if match.Finished {
 				v.Finished++
-				v.Standings[pair.Red-1].Add(match.RedScore, match.BlueScore)
-				v.Standings[pair.Blue-1].Add(match.BlueScore, match.RedScore)
 			}
 			pool.Matches = append(pool.Matches, match)
 		}
 		v.Pools = append(v.Pools, pool)
 	}
-	v.CutTie = competition.Rank(v.Standings, v.Qualified) && v.Finished == v.Total
+	v.Standings, v.CutTie = poolTable(v, 0, 0, 0)
 	if data.Draw != nil {
 		stage, err := s.playoff(data)
 		if err != nil {

@@ -105,7 +105,8 @@ function render(next) {
   state = next;
   received = performance.now();
   find("#board").hidden = false;
-  find("#mode").textContent = key ? "Пульт секретаря" : "Табло";
+  find("#mode").textContent = (key ? "Пульт секретаря" : "Табло") +
+    (state.revisions ? " · Счёт исправлен" : "");
   find("nav").hidden = !key;
   for (const field of ["red", "redScore", "blue", "blueScore"]) {
     find("#" + field).textContent = state[field];
@@ -117,9 +118,15 @@ function render(next) {
 }
 
 async function watch() {
-  while (!state?.finished) {
+  while (true) {
     try {
-      render(await request(url + (state ? "?after=" + state.version : "")));
+      if (state?.finished) {
+        await new Promise(resolve => setTimeout(resolve, 12000));
+        if (document.hidden) continue;
+        render(await request(url));
+      } else {
+        render(await request(url + (state ? "?after=" + state.version : "")));
+      }
     } catch (error) {
       connected = false;
       if (state) controls();

@@ -16,9 +16,16 @@ function showResults(view) {
 }
 
 function showSeeding(view) {
-  const form = find("#seeding");
+  let form = find("#seeding");
   form.hidden = !key || !view.qualified || Boolean(view.playoff) || view.finished !== view.total;
-  if (form.hidden || form.dataset.ready) return;
+  if (form.hidden || form.dataset.ready === String(view.revision)) return;
+  if (form.dataset.ready) {
+    // Drop both the old order and the handler capturing it after a revised classification.
+    const replacement = form.cloneNode(true);
+    form.replaceWith(replacement);
+    form = replacement;
+    find("#decision").value = "";
+  }
   const rows = view.standings;
   const order = rows.map(row => row.seed);
   const tie = rows.some((row, i) => i < view.qualified && row.place === rows[i + 1]?.place);
@@ -55,11 +62,11 @@ function showSeeding(view) {
     find("#seed-order").replaceChildren(list);
   }
   redraw();
-  form.dataset.ready = "1";
+  form.dataset.ready = String(view.revision);
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (opening || current.playoff) return;
-    if (!confirm("Утвердить посев и открыть плей-офф? После этого изменить пары нельзя.")) return;
+    if (!confirm("Утвердить посев и открыть плей-офф? Посев фиксируется при открытии первого протокола плей-офф.")) return;
     const button = find("#approve");
     opening = true;
     button.disabled = true;
@@ -68,7 +75,7 @@ function showSeeding(view) {
       const response = await fetch(url + "/playoff", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-        body: JSON.stringify({ seeds: order.slice(0, view.qualified), decision: find("#decision").value.trim() }),
+        body: JSON.stringify({ revision: view.revision, seeds: order.slice(0, view.qualified), decision: find("#decision").value.trim() }),
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {
